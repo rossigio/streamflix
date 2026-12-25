@@ -1,7 +1,7 @@
 (function (global) {
   'use strict';
 
-  const AUTO_SERVERS = ['vixsrc', 'vidlink', 'vidsrc_to', 'vidsrc_me', 'twoembed', 'superembed'];
+  const AUTO_SERVERS = ['vidlink', 'vidsrc_to', 'vidsrc_me', 'twoembed', 'superembed'];
   const SERVER_LABELS = {
     auto: 'Automatica',
     vixsrc: 'VixSrc (ITA)',
