@@ -1051,9 +1051,18 @@ body.player-open { overflow: hidden; }
   .person-card { padding: 10px 8px; }
   .person-card img, .person-avatar { width: 68px; height: 68px; }
 
-  /* Modali quasi a tutto schermo su mobile */
-  .modal-overlay { padding: 0; align-items: stretch; }
+  /* Modali quasi a tutto schermo su mobile: l'overlay deve poter scorrere */
+  .modal-overlay {
+    padding: 0;
+    align-items: flex-start;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+  }
   .modal-box {
+    flex: 0 0 auto;
+    height: auto;
+    max-height: none;
     border-radius: 0;
     border-left: 0;
     border-right: 0;
