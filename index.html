@@ -106,7 +106,7 @@
       <div class="section-head">
         <div>
           <h1>Già visti</h1>
-          <p class="muted">Tutti i film e le serie TV che hai segnato come visti, con il tuo voto personale.</p>
+          <p class="muted">Tutti i film e le serie TV che hai segnato come visti.</p>
         </div>
         <div class="stats-inline" id="watched-stats"></div>
       </div>
@@ -118,12 +118,10 @@
         </select>
         <select id="watched-sort" class="select">
           <option value="recent">Più recenti</option>
-          <option value="rating">Voto personale più alto</option>
           <option value="tmdb">Voto TMDB più alto</option>
           <option value="year">Anno di uscita</option>
         </select>
       </div>
-      <div id="watched-dna-wrap" class="dna-wrap hidden"></div>
       <div id="watched-sagas-wrap" class="explore-saga-wrap hidden">
         <div class="detail-section-head">
           <h2>Saghe in corso (prossimo film da vedere)</h2>
@@ -180,15 +178,6 @@
 
       <div class="detail-body">
         <div class="detail-actions" id="detail-actions"></div>
-
-        <div class="rating-panel">
-          <div class="rating-panel-left">
-            <span class="rating-label">Il tuo voto:</span>
-            <div class="rating-stars" id="detail-rating-stars" role="group" aria-label="Voto personale da 1 a 10"></div>
-            <button type="button" id="detail-rating-clear" class="btn-link hidden">Rimuovi voto</button>
-          </div>
-          <div class="rating-panel-right" id="detail-rating-display">Non ancora votato</div>
-        </div>
 
         <div class="detail-meta-grid">
           <div>
