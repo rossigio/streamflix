@@ -57,6 +57,9 @@
       this.loader = $('player-loader');
       this.loaderText = $('player-loader-text');
       this.btnNextSource = $('player-btn-next-source');
+      this.btnLoaderExternal = $('player-btn-loader-external');
+      this.btnExternal = $('player-btn-external');
+      this.infoExternal = $('player-info-external');
 
       this.titleEl = $('player-title');
       this.subtitleEl = $('player-subtitle');
@@ -99,6 +102,7 @@
       this.targetResumeTime = 0;
       this.lastTracked = { currentTime: 0, duration: 0 };
       this.lastRealMessageAt = 0;
+      this.lastStreamUrl = '';
       this.timeTimer = null;
       this.loaderHintTimer = null;
       this.resumeHideTimer = null;
@@ -131,6 +135,10 @@
       this.btnNextEp?.addEventListener('click', () => this.playNextEpisode());
       this.btnNextSource?.addEventListener('click', () => this.switchToNextServer());
       this.infoTryNext?.addEventListener('click', () => this.switchToNextServer());
+      const openExternal = () => this.openCurrentInNewTab();
+      this.btnExternal?.addEventListener('click', openExternal);
+      this.btnLoaderExternal?.addEventListener('click', openExternal);
+      this.infoExternal?.addEventListener('click', openExternal);
 
       this.btnReload?.addEventListener('click', () => {
         if (!this.currentMedia) return;
@@ -378,15 +386,23 @@
         : `https://multiembed.mov/?video_id=${id}&tmdb=1`;
     }
 
+    openCurrentInNewTab() {
+      if (!this.lastStreamUrl) return;
+      global.open(this.lastStreamUrl, '_blank', 'noopener,noreferrer');
+      showToast('Aperto in una nuova scheda');
+    }
+
     showLoader(text, allowNext = false) {
       if (this.loaderText) this.loaderText.textContent = text;
       this.btnNextSource?.classList.add('hidden');
+      this.btnLoaderExternal?.classList.add('hidden');
       this.loader?.classList.remove('hidden');
       clearTimeout(this.loaderHintTimer);
       if (allowNext) {
         this.loaderHintTimer = setTimeout(() => {
           if (this.loader && !this.loader.classList.contains('hidden')) {
             this.btnNextSource?.classList.remove('hidden');
+            this.btnLoaderExternal?.classList.remove('hidden');
           }
         }, 2800);
       }
@@ -395,6 +411,7 @@
     hideLoader() {
       clearTimeout(this.loaderHintTimer);
       this.btnNextSource?.classList.add('hidden');
+      this.btnLoaderExternal?.classList.add('hidden');
       this.loader?.classList.add('hidden');
     }
 
@@ -407,8 +424,9 @@
       if (this.targetResumeTime > 10 && !url.includes('#t=') && !url.includes('startAt=') && !url.includes('&start=')) {
         url += `#t=${Math.floor(this.targetResumeTime)}`;
       }
+      this.lastStreamUrl = url;
       if (this.iframe) {
-        this.iframe.setAttribute('referrerpolicy', 'origin');
+        this.iframe.setAttribute('referrerpolicy', 'no-referrer');
         this.iframe.setAttribute('allowfullscreen', '');
         this.iframe.setAttribute('allow', 'autoplay; fullscreen; encrypted-media; picture-in-picture');
         this.iframe.src = url;
