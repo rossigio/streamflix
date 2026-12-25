@@ -11,7 +11,8 @@
   <meta name="description" content="Traccia film e serie TV già visti, vota i tuoi titoli, scopri film precedenti di una saga ed esplora cast e registi cliccabili." />
   <link rel="preconnect" href="https://api.themoviedb.org" crossorigin />
   <link rel="preconnect" href="https://image.tmdb.org" crossorigin />
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="styles.css?v=3" />
 </head>
 <body>
   <header class="navbar" id="navbar">
@@ -31,8 +32,12 @@
       <form class="search-form" id="search-form" role="search">
         <input type="search" id="search-input" placeholder="Cerca film, serie, attori, registi..." autocomplete="off" />
         <button type="submit" aria-label="Cerca">Cerca</button>
+        <div id="search-dropdown" class="search-dropdown hidden" role="listbox" aria-label="Risultati rapidi"></div>
       </form>
-      <button type="button" class="icon-btn" id="btn-open-settings" title="Backup e impostazioni" aria-label="Backup e impostazioni">⚙</button>
+      <button type="button" class="icon-btn icon-btn-sync" id="btn-open-settings" title="Backup e impostazioni" aria-label="Backup e impostazioni">
+        <span aria-hidden="true">⚙</span>
+        <span id="nav-sync-dot" class="nav-sync-dot" title="Cloud Sync solo locale"></span>
+      </button>
     </div>
   </header>
 
@@ -44,6 +49,7 @@
         <div class="hero-grad"></div>
         <div class="hero-content">
           <div class="hero-eyebrow" id="hero-eyebrow">In evidenza</div>
+          <img id="hero-logo" class="hero-logo hidden" alt="" decoding="async" fetchpriority="high" />
           <h1 class="hero-title" id="hero-title">StreamFlix Tracker</h1>
           <div class="hero-meta" id="hero-meta"></div>
           <p class="hero-overview" id="hero-overview">Tieni traccia dei film già visti, dai un voto personale, scopri subito i film precedenti di una saga e naviga tra cast e registi.</p>
@@ -486,9 +492,40 @@
     </div>
   </div>
 
-  <script src="js/storage.js" defer></script>
-  <script src="js/tmdb.js" defer></script>
-  <script src="js/player.js" defer></script>
-  <script src="js/app.js" defer></script>
+  <!-- MOBILE BOTTOM NAVIGATION BAR -->
+  <nav class="bottom-nav" id="bottom-nav" aria-label="Navigazione mobile">
+    <button type="button" class="bottom-nav-btn active" data-bnav="home">
+      <span class="bnav-ico" aria-hidden="true">⌂</span>
+      <span>Home</span>
+    </button>
+    <button type="button" class="bottom-nav-btn" data-bnav="explore">
+      <span class="bnav-ico" aria-hidden="true">⌕</span>
+      <span>Esplora</span>
+    </button>
+    <button type="button" class="bottom-nav-btn bottom-nav-accent" data-bnav="recommend">
+      <span class="bnav-ico" aria-hidden="true">🎲</span>
+      <span>Consiglia</span>
+    </button>
+    <button type="button" class="bottom-nav-btn" data-bnav="watched">
+      <span class="bnav-ico" aria-hidden="true">✓</span>
+      <span>Visti</span>
+    </button>
+    <button type="button" class="bottom-nav-btn" data-bnav="watchlist">
+      <span class="bnav-ico" aria-hidden="true">+</span>
+      <span>Lista</span>
+    </button>
+  </nav>
+
+  <script src="js/storage.js?v=3" defer></script>
+  <script src="js/tmdb.js?v=3" defer></script>
+  <script src="js/player.js?v=3" defer></script>
+  <script src="js/app.js?v=3" defer></script>
+  <script>
+    if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+  </script>
 </body>
 </html>
