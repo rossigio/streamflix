@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#111113" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>StreamFlix Tracker — Catalogo, Voti e Filmografie</title>
+  <meta name="description" content="Traccia film e serie TV già visti, vota i tuoi titoli, scopri film precedenti di una saga ed esplora cast e registi cliccabili." />
+  <link rel="preconnect" href="https://api.themoviedb.org" crossorigin />
+  <link rel="preconnect" href="https://image.tmdb.org" crossorigin />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="navbar" id="navbar">
+    <div class="nav-left">
+      <button type="button" class="brand" id="btn-brand">STREAMFLIX<span>TRACKER</span></button>
+      <nav class="nav-links" aria-label="Navigazione principale">
+        <button type="button" class="nav-link active" data-view="home">Home</button>
+        <button type="button" class="nav-link" data-view="explore">Esplora</button>
+        <button type="button" class="nav-link" data-view="watched">Già visti <span class="nav-count" id="count-watched">0</span></button>
+        <button type="button" class="nav-link" data-view="watchlist">Da vedere <span class="nav-count" id="count-watchlist">0</span></button>
+        <button type="button" class="nav-link" data-view="followed">Persone <span class="nav-count" id="count-followed">0</span></button>
+      </nav>
+    </div>
+
+    <div class="nav-right">
+      <form class="search-form" id="search-form" role="search">
+        <input type="search" id="search-input" placeholder="Cerca film, serie, attori, registi..." autocomplete="off" />
+        <button type="submit" aria-label="Cerca">Cerca</button>
+      </form>
+      <button type="button" class="icon-btn" id="btn-open-settings" title="Backup e impostazioni" aria-label="Backup e impostazioni">⚙</button>
+    </div>
+  </header>
+
+  <main class="main">
+    <!-- HOME -->
+    <section id="view-home" class="view active">
+      <div class="hero" id="home-hero">
+        <div class="hero-backdrop" id="hero-backdrop"></div>
+        <div class="hero-grad"></div>
+        <div class="hero-content">
+          <div class="hero-eyebrow" id="hero-eyebrow">In evidenza</div>
+          <h1 class="hero-title" id="hero-title">StreamFlix Tracker</h1>
+          <div class="hero-meta" id="hero-meta"></div>
+          <p class="hero-overview" id="hero-overview">Tieni traccia dei film già visti, dai un voto personale, scopri subito i film precedenti di una saga e naviga tra cast e registi.</p>
+          <div class="hero-actions" id="hero-actions"></div>
+        </div>
+      </div>
+
+      <div class="rows" id="home-rows"></div>
+    </section>
+
+    <!-- EXPLORE / SEARCH -->
+    <section id="view-explore" class="view">
+      <div class="section-head">
+        <div>
+          <h1 id="explore-title">Esplora catalogo</h1>
+          <p class="muted" id="explore-subtitle">Filtra film e serie TV per tipo, genere, anno e ordinamento.</p>
+        </div>
+      </div>
+
+      <div class="filters-bar">
+        <select id="exp-type" class="select" aria-label="Tipo">
+          <option value="movie">Film</option>
+          <option value="tv">Serie TV</option>
+        </select>
+        <select id="exp-genre" class="select" aria-label="Genere">
+          <option value="">Tutti i generi</option>
+        </select>
+        <select id="exp-year" class="select" aria-label="Anno">
+          <option value="">Tutti gli anni</option>
+        </select>
+        <select id="exp-sort" class="select" aria-label="Ordina per">
+          <option value="popularity.desc">Più popolari</option>
+          <option value="vote_average.desc">Più votati</option>
+          <option value="primary_release_date.desc">Più recenti</option>
+        </select>
+        <button type="button" id="exp-reset" class="btn btn-ghost btn-sm hidden">Azzera filtri</button>
+      </div>
+
+      <div id="explore-saga-wrap" class="explore-saga-wrap hidden">
+        <div class="detail-section-head">
+          <h2 id="explore-saga-title">Saga in ordine cronologico</h2>
+          <span id="explore-saga-progress" class="pill pill-green"></span>
+        </div>
+        <div id="explore-saga-grid" class="saga-grid"></div>
+      </div>
+
+      <div id="explore-people-wrap" class="explore-people-wrap hidden">
+        <h2>Persone trovate</h2>
+        <div id="explore-people-grid" class="people-grid"></div>
+      </div>
+
+      <div id="explore-grid" class="cards-grid"></div>
+      <div class="load-more-wrap">
+        <button type="button" id="exp-load-more" class="btn btn-ghost hidden">Carica altri risultati</button>
+      </div>
+    </section>
+
+    <!-- WATCHED -->
+    <section id="view-watched" class="view">
+      <div class="section-head">
+        <div>
+          <h1>Già visti</h1>
+          <p class="muted">Tutti i film e le serie TV che hai segnato come visti, con il tuo voto personale.</p>
+        </div>
+        <div class="stats-inline" id="watched-stats"></div>
+      </div>
+      <div class="filters-bar">
+        <select id="watched-filter-type" class="select">
+          <option value="all">Tutti</option>
+          <option value="movie">Solo Film</option>
+          <option value="tv">Solo Serie TV</option>
+        </select>
+        <select id="watched-sort" class="select">
+          <option value="recent">Più recenti</option>
+          <option value="rating">Voto personale più alto</option>
+          <option value="tmdb">Voto TMDB più alto</option>
+          <option value="year">Anno di uscita</option>
+        </select>
+      </div>
+      <div id="watched-dna-wrap" class="dna-wrap hidden"></div>
+      <div id="watched-sagas-wrap" class="explore-saga-wrap hidden">
+        <div class="detail-section-head">
+          <h2>Saghe in corso (prossimo film da vedere)</h2>
+          <span class="muted small">Calcolate automaticamente dai film che hai già visto</span>
+        </div>
+        <div id="watched-sagas-list" class="incomplete-sagas-list"></div>
+      </div>
+
+      <div id="watched-grid" class="cards-grid"></div>
+    </section>
+
+    <!-- WATCHLIST -->
+    <section id="view-watchlist" class="view">
+      <div class="section-head">
+        <div>
+          <h1>Da vedere</h1>
+          <p class="muted">La tua lista personale di film e serie TV da recuperare.</p>
+        </div>
+      </div>
+      <div class="filters-bar">
+        <select id="watchlist-filter-type" class="select">
+          <option value="all">Tutti</option>
+          <option value="movie">Solo Film</option>
+          <option value="tv">Solo Serie TV</option>
+        </select>
+      </div>
+      <div id="watchlist-grid" class="cards-grid"></div>
+    </section>
+
+    <!-- FOLLOWED PEOPLE -->
+    <section id="view-followed" class="view">
+      <div class="section-head">
+        <div>
+          <h1>Attori e Registi seguiti</h1>
+          <p class="muted">Le persone che segui influenzano i tuoi suggerimenti e sono sempre a portata di clic.</p>
+        </div>
+      </div>
+      <div id="followed-grid" class="people-grid"></div>
+    </section>
+  </main>
+
+  <!-- DETAIL MODAL (NO VIDEO PLAYER) -->
+  <div id="modal-detail" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-label="Dettagli titolo">
+    <div class="modal-box modal-detail-box">
+      <button type="button" class="modal-close" id="btn-close-detail" aria-label="Chiudi">&times;</button>
+      <div class="detail-hero">
+        <img id="detail-backdrop" class="detail-backdrop" alt="" />
+        <div class="detail-hero-grad"></div>
+        <div class="detail-hero-content">
+          <h2 id="detail-title" class="detail-title"></h2>
+          <div id="detail-badges" class="detail-badges"></div>
+        </div>
+      </div>
+
+      <div class="detail-body">
+        <div class="detail-actions" id="detail-actions"></div>
+
+        <div class="rating-panel">
+          <div class="rating-panel-left">
+            <span class="rating-label">Il tuo voto:</span>
+            <div class="rating-stars" id="detail-rating-stars" role="group" aria-label="Voto personale da 1 a 10"></div>
+            <button type="button" id="detail-rating-clear" class="btn-link hidden">Rimuovi voto</button>
+          </div>
+          <div class="rating-panel-right" id="detail-rating-display">Non ancora votato</div>
+        </div>
+
+        <div class="detail-meta-grid">
+          <div>
+            <h3>Trama completa</h3>
+            <p id="detail-overview" class="detail-overview"></p>
+            <div id="detail-error" class="detail-error hidden">
+              <span id="detail-error-msg"></span>
+              <button type="button" id="detail-retry-btn" class="btn btn-white btn-sm">Riprova</button>
+            </div>
+            <div class="note-wrap">
+              <label for="detail-note">Appunti personali</label>
+              <textarea id="detail-note" rows="2" placeholder="Es. Bellissima fotografia, da rivedere..."></textarea>
+              <button type="button" id="detail-note-save" class="btn btn-ghost btn-sm">Salva nota</button>
+            </div>
+          </div>
+          <div class="detail-side" id="detail-side"></div>
+        </div>
+
+        <!-- SAGA / FILM PRECEDENTI E SUCCESSIVI -->
+        <section id="detail-saga-section" class="detail-section hidden">
+          <div class="detail-section-head">
+            <h3 id="detail-saga-title">Ordine della saga</h3>
+            <span id="detail-saga-progress" class="pill"></span>
+          </div>
+          <p class="muted small">Ordine cronologico: evidenzia i film precedenti e successivi rispetto a quello che stai guardando.</p>
+          <div id="detail-saga-grid" class="saga-grid"></div>
+        </section>
+
+        <!-- EPISODI SERIE TV -->
+        <section id="detail-episodes-section" class="detail-section hidden">
+          <div class="detail-section-head">
+            <h3>Episodi</h3>
+            <select id="detail-season-select" class="select" aria-label="Seleziona stagione"></select>
+          </div>
+          <div id="detail-episodes-list" class="episodes-list"></div>
+        </section>
+
+        <!-- CAST & REGIA -->
+        <section id="detail-cast-section" class="detail-section hidden">
+          <div class="detail-section-head">
+            <h3>Cast e Regia</h3>
+            <span id="detail-cast-count" class="muted small">Clicca su una persona per vedere gli altri film e serie</span>
+          </div>
+          <div id="detail-cast-grid" class="cast-grid"></div>
+          <div class="load-more-wrap">
+            <button type="button" id="detail-cast-more" class="btn btn-ghost btn-sm hidden">Mostra tutto il cast</button>
+          </div>
+        </section>
+
+        <!-- SIMILI -->
+        <section id="detail-similar-section" class="detail-section hidden">
+          <div class="detail-section-head">
+            <h3>Titoli simili e consigliati</h3>
+          </div>
+          <div id="detail-similar-grid" class="cards-grid cards-grid-compact"></div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- PERSON MODAL -->
+  <div id="modal-person" class="modal-overlay modal-person-overlay hidden" role="dialog" aria-modal="true" aria-label="Scheda persona">
+    <div class="modal-box modal-person-box">
+      <button type="button" class="modal-close" id="btn-close-person" aria-label="Chiudi">&times;</button>
+      <div class="person-header">
+        <div id="person-photo" class="person-photo"></div>
+        <div class="person-head-info">
+          <h2 id="person-name"></h2>
+          <div id="person-meta" class="person-meta"></div>
+          <button type="button" id="person-follow-btn" class="btn btn-white btn-sm">+ Segui</button>
+        </div>
+      </div>
+
+      <div class="person-body">
+        <p id="person-bio" class="person-bio"></p>
+        <div class="person-bio-actions">
+          <button type="button" id="person-bio-toggle" class="btn-link hidden">Leggi tutto</button>
+        </div>
+
+        <div class="collab-box">
+          <div class="collab-head">
+            <strong>Insieme sul set</strong>
+            <span class="muted small">Confronta con un altro attore o regista</span>
+          </div>
+          <div class="collab-search-row">
+            <input type="search" id="collab-input" class="input" placeholder="Es. Leonardo DiCaprio, Christopher Nolan..." autocomplete="off" />
+            <button type="button" id="collab-clear" class="btn btn-ghost btn-sm hidden">Chiudi confronto</button>
+          </div>
+          <div id="collab-suggestions" class="collab-suggestions hidden"></div>
+          <div id="collab-results" class="hidden"></div>
+        </div>
+
+        <div class="filmo-head">
+          <h3>Filmografia</h3>
+          <div class="tabs" id="person-tabs">
+            <button type="button" class="tab active" data-tab="all">Tutti <span id="ptab-all">0</span></button>
+            <button type="button" class="tab" data-tab="movie">Film <span id="ptab-movie">0</span></button>
+            <button type="button" class="tab" data-tab="tv">Serie TV <span id="ptab-tv">0</span></button>
+          </div>
+        </div>
+
+        <div class="filters-bar filmo-filters">
+          <select id="person-filter-year" class="select" aria-label="Filtra per anno">
+            <option value="">Tutti gli anni</option>
+          </select>
+          <select id="person-filter-genre" class="select" aria-label="Filtra per categoria">
+            <option value="">Tutte le categorie</option>
+          </select>
+          <select id="person-filter-role" class="select" aria-label="Filtra per ruolo">
+            <option value="all">Tutti i ruoli</option>
+            <option value="cast">Attore / Attrice</option>
+            <option value="director">Regia</option>
+            <option value="other">Sceneggiatura / Altro</option>
+          </select>
+          <select id="person-filter-sort" class="select" aria-label="Ordina filmografia">
+            <option value="newest">Più recenti</option>
+            <option value="oldest">Più vecchi</option>
+            <option value="rating">Voto più alto</option>
+            <option value="popular">Più popolari</option>
+          </select>
+          <button type="button" id="person-filter-reset" class="btn btn-ghost btn-sm hidden">Azzera</button>
+          <span id="person-filmo-status" class="muted small status-right"></span>
+        </div>
+
+        <div id="person-filmo-grid" class="cards-grid cards-grid-compact"></div>
+        <div class="load-more-wrap" id="person-more-wrap"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SETTINGS / BACKUP MODAL -->
+  <div id="modal-settings" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-label="Backup e impostazioni">
+    <div class="modal-box modal-settings-box">
+      <button type="button" class="modal-close" id="btn-close-settings" aria-label="Chiudi">&times;</button>
+      <div class="settings-inner">
+        <h2>Backup e impostazioni</h2>
+        <p class="muted">Tutti i tuoi film visti, voti e persone seguite sono salvati nel browser (<code>localStorage</code>).</p>
+
+        <div class="settings-group">
+          <label for="setting-api-key">Chiave API TMDB (opzionale)</label>
+          <input id="setting-api-key" class="input" type="text" placeholder="Usa chiave predefinita" />
+          <div class="settings-actions">
+            <button type="button" id="btn-save-key" class="btn btn-white btn-sm">Salva chiave</button>
+            <button type="button" id="btn-reset-key" class="btn btn-ghost btn-sm">Ripristina predefinita</button>
+          </div>
+        </div>
+
+        <div class="settings-group">
+          <label>Backup dati (JSON)</label>
+          <div class="settings-actions">
+            <button type="button" id="btn-export-data" class="btn btn-ghost">Esporta backup JSON</button>
+            <label class="btn btn-ghost file-btn">
+              Importa backup JSON
+              <input type="file" id="input-import-data" accept="application/json" hidden />
+            </label>
+          </div>
+        </div>
+
+        <div class="settings-group sync-group">
+          <div class="sync-head-row">
+            <label for="sync-github-token">Cloud Sync (GitHub Gist privato)</label>
+            <span id="sync-status-badge" class="sync-badge">Solo locale</span>
+          </div>
+          <p class="muted small">Sincronizza film/serie visti, Da vedere, voti, persone e <strong>Continua a riprodurre</strong> con tutti i tuoi dispositivi (compatibile anche con StreamFlix Desktop).</p>
+          <input id="sync-github-token" class="input" type="password" placeholder="GitHub Token (permesso gist)" autocomplete="off" />
+          <input id="sync-gist-id" class="input" type="text" placeholder="Gist ID (vuoto al primo invio per crearlo in automatico)" autocomplete="off" />
+          <label class="sync-toggle-row">
+            <input type="checkbox" id="sync-auto-toggle" />
+            <span>Auto-sync quando aggiorni liste, voti o progressi</span>
+          </label>
+          <div class="settings-actions">
+            <button type="button" id="btn-sync-cloud-now" class="btn btn-white btn-sm">Sincronizza ora</button>
+            <button type="button" id="btn-sync-cloud-push" class="btn btn-ghost btn-sm">Invia al cloud</button>
+            <button type="button" id="btn-sync-cloud-pull" class="btn btn-ghost btn-sm">Scarica e unisci</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <!-- STREAMING PLAYER OVERLAY -->
+  <div id="player-overlay" class="sf-player-overlay hidden">
+    <div class="sf-player-topbar">
+      <div class="sf-player-left">
+        <button type="button" id="player-btn-back" class="btn btn-ghost btn-sm" title="Indietro (Esc)">← Indietro</button>
+        <div class="sf-player-titles">
+          <div class="sf-player-title-row">
+            <strong id="player-title">StreamFlix</strong>
+            <span id="player-rating-pill" class="sf-player-pill hidden"></span>
+          </div>
+          <span id="player-subtitle"></span>
+        </div>
+      </div>
+      <div class="sf-player-right">
+        <div id="player-ep-nav" class="sf-player-ep-nav hidden">
+          <button type="button" id="player-btn-prev-ep" class="btn btn-ghost btn-sm" title="Episodio precedente">← Ep. prec.</button>
+          <button type="button" id="player-btn-next-ep" class="btn btn-red btn-sm" title="Episodio successivo">Ep. succ. →</button>
+        </div>
+        <button type="button" id="player-btn-time" class="btn btn-ghost btn-sm sf-player-cmd-btn" title="Imposta minuto di ripresa">
+          <span>⏱</span><span id="player-time-label">00:00</span>
+        </button>
+        <button type="button" id="player-btn-list" class="btn btn-ghost btn-sm sf-player-icon-btn" title="Aggiungi a Da vedere">+</button>
+        <button type="button" id="player-btn-seen" class="btn btn-ghost btn-sm sf-player-icon-btn" title="Segna come visto">✓</button>
+        <button type="button" id="player-btn-info" class="btn btn-ghost btn-sm sf-player-icon-btn" title="Info e trama (I)">i</button>
+        <button type="button" id="player-btn-reload" class="btn btn-ghost btn-sm sf-player-icon-btn" title="Ricarica / Cambia fonte">↻</button>
+        <select id="player-server-select" class="select" aria-label="Server streaming">
+          <option value="auto">⚡ Automatica</option>
+          <option value="vixsrc">VixSrc (ITA)</option>
+          <option value="vidlink">VidLink Pro</option>
+          <option value="vidsrc_me">VidSrc.me</option>
+          <option value="vidsrc_to">VidSrc.to</option>
+          <option value="twoembed">2Embed</option>
+          <option value="superembed">MultiEmbed</option>
+        </select>
+        <button type="button" id="player-btn-fullscreen" class="btn btn-ghost btn-sm" title="Schermo intero (F)">⛶</button>
+      </div>
+    </div>
+
+    <div class="sf-player-stage">
+      <iframe id="player-iframe" class="sf-player-iframe" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" referrerpolicy="origin" allowfullscreen></iframe>
+
+      <div id="player-loader" class="sf-player-loader hidden">
+        <div class="sf-spinner"></div>
+        <span id="player-loader-text">Caricamento...</span>
+        <button type="button" id="player-btn-next-source" class="btn btn-ghost btn-sm hidden">Prova un'altra fonte →</button>
+      </div>
+
+      <aside id="player-info-drawer" class="sf-player-info-drawer hidden">
+        <div class="sf-player-info-head">
+          <strong id="player-info-title">Informazioni</strong>
+          <button type="button" id="player-info-close" class="modal-close sf-drawer-close">&times;</button>
+        </div>
+        <div id="player-info-meta" class="muted small"></div>
+        <p id="player-info-overview" class="sf-player-info-overview"></p>
+        <button type="button" id="player-info-try-next-src" class="btn btn-ghost btn-sm">Cambia fonte</button>
+      </aside>
+
+      <div id="player-time-popover" class="sf-player-time-popover hidden">
+        <div class="sf-player-info-head">
+          <strong>Minuto di ripresa</strong>
+          <button type="button" id="player-time-close" class="btn-link">Chiudi</button>
+        </div>
+        <div class="sf-player-time-quick">
+          <button type="button" class="btn btn-ghost btn-sm" data-seek-delta="-300">-5m</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-seek-delta="-60">-1m</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-seek-delta="60">+1m</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-seek-delta="300">+5m</button>
+        </div>
+        <div class="sf-player-time-form">
+          <input type="text" id="player-time-input" class="input" placeholder="mm:ss o hh:mm:ss" />
+          <button type="button" id="player-time-apply" class="btn btn-red btn-sm">Salva</button>
+        </div>
+      </div>
+
+      <div id="player-resume-toast" class="sf-resume-toast hidden">
+        <span id="player-resume-text">Ripreso</span>
+        <button type="button" id="player-btn-restart" class="btn-link">Ricomincia</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/storage.js" defer></script>
+  <script src="js/tmdb.js" defer></script>
+  <script src="js/player.js" defer></script>
+  <script src="js/app.js" defer></script>
+</body>
+</html>

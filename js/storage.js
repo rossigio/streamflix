@@ -1,0 +1,678 @@
+(function (global) {
+  'use strict';
+
+  const STORAGE_KEY = 'sf_tracker_v1';
+
+  const defaultState = () => ({
+    apiKey: '',
+    watched: {},          // key: "movie_123" -> { id, type, title, poster_path, backdrop_path, release_date, vote_average, genre_ids, watchedAt }
+    watchlist: {},        // key: "movie_123" -> { id, type, title, poster_path, backdrop_path, release_date, vote_average, genre_ids, addedAt }
+    continueWatching: {}, // key: "movie_123" -> { id, type, title, poster_path, backdrop_path, season, episode, episodeTitle, currentTime, duration, progress, updatedAt }
+    ratings: {},          // key: "movie_123" -> 1..10
+    feedback: {},         // key: "movie_123" -> "like" | "dislike"
+    notes: {},            // key: "movie_123" -> string
+    followed: {},         // id: "123" -> { id, name, profile_path, role, followedAt }
+    sync: {
+      token: '',
+      gistId: '',
+      auto: false,
+      lastAt: 0
+    }
+  });
+
+  let state = load();
+  let onChangeHandler = null;
+  let suppressNotify = false;
+
+  function load() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return defaultState();
+      const parsed = JSON.parse(raw);
+      const base = defaultState();
+      return Object.assign(base, parsed || {}, {
+        continueWatching: parsed && parsed.continueWatching && typeof parsed.continueWatching === 'object' ? parsed.continueWatching : {},
+        sync: Object.assign(base.sync, parsed && parsed.sync && typeof parsed.sync === 'object' ? parsed.sync : {})
+      });
+    } catch {
+      return defaultState();
+    }
+  }
+
+  function save(notify = true) {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch {}
+    if (notify && !suppressNotify && typeof onChangeHandler === 'function') {
+      onChangeHandler();
+    }
+  }
+
+  function itemKey(id, type) {
+    return `${type === 'tv' ? 'tv' : 'movie'}_${Number(id)}`;
+  }
+
+  function compactItem(item, type) {
+    const t = type || (item.media_type === 'tv' || item.type === 'tv' || (item.first_air_date && !item.release_date) ? 'tv' : 'movie');
+    return {
+      id: Number(item.id),
+      type: t,
+      media_type: t,
+      title: item.title || item.name || item.original_title || item.original_name || 'Senza titolo',
+      poster_path: item.poster_path || '',
+      backdrop_path: item.backdrop_path || '',
+      release_date: item.release_date || item.first_air_date || '',
+      vote_average: Number(item.vote_average) || 0,
+      vote_count: Number(item.vote_count) || 0,
+      genre_ids: Array.isArray(item.genre_ids)
+        ? item.genre_ids.map(Number).filter(Boolean)
+        : Array.isArray(item.genres)
+          ? item.genres.map((g) => Number(g.id)).filter(Boolean)
+          : []
+    };
+  }
+
+  function isWatched(id, type) {
+    return Boolean(state.watched[itemKey(id, type)]);
+  }
+
+  function toggleWatched(item, type) {
+    const c = compactItem(item, type);
+    const k = itemKey(c.id, c.type);
+    if (state.watched[k]) {
+      delete state.watched[k];
+      save();
+      return false;
+    }
+    state.watched[k] = Object.assign(c, { watchedAt: Date.now() });
+    // Automatically remove from "Da vedere" when marked as watched
+    if (state.watchlist[k]) delete state.watchlist[k];
+    save();
+    return true;
+  }
+
+  function getWatched() {
+    return Object.values(state.watched);
+  }
+
+  function getContinueWatching() {
+    return Object.values(state.continueWatching || {}).sort((a, b) => (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0));
+  }
+
+  function saveContinueEntry(entry) {
+    if (!entry || (!entry.id && !entry.tmdbId)) return;
+    const id = Number(entry.tmdbId || entry.id);
+    const t = entry.type === 'tv' ? 'tv' : 'movie';
+    const k = itemKey(id, t);
+    const prev = state.continueWatching[k] || {};
+    state.continueWatching[k] = Object.assign(prev, compactItem(Object.assign({}, entry, { id, type: t }), t), {
+      season: Number(entry.season) || prev.season || 1,
+      episode: Number(entry.episode) || prev.episode || 1,
+      episodeTitle: entry.episodeTitle || prev.episodeTitle || '',
+      currentTime: Math.max(0, Number(entry.currentTime) || 0),
+      duration: Math.max(0, Number(entry.duration) || Number(prev.duration) || 0),
+      progress: Math.min(100, Math.max(0, Number(entry.progress) || 0)),
+      updatedAt: Number(entry.updatedAt) || Date.now()
+    });
+    save();
+  }
+
+  function removeContinueEntry(id, type) {
+    const k = itemKey(id, type);
+    if (state.continueWatching && state.continueWatching[k]) {
+      delete state.continueWatching[k];
+      save();
+      return true;
+    }
+    return false;
+  }
+
+  function isInWatchlist(id, type) {
+    return Boolean(state.watchlist[itemKey(id, type)]);
+  }
+
+  function toggleWatchlist(item, type) {
+    const c = compactItem(item, type);
+    const k = itemKey(c.id, c.type);
+    if (state.watchlist[k]) {
+      delete state.watchlist[k];
+      save();
+      return false;
+    }
+    state.watchlist[k] = Object.assign(c, { addedAt: Date.now() });
+    save();
+    return true;
+  }
+
+  function getWatchlist() {
+    return Object.values(state.watchlist);
+  }
+
+  function getRating(id, type) {
+    const v = Number(state.ratings[itemKey(id, type)]);
+    return v >= 1 && v <= 10 ? v : 0;
+  }
+
+  function setRating(item, type, score) {
+    const c = compactItem(item, type);
+    const k = itemKey(c.id, c.type);
+    const s = Number(score);
+    if (!s || s < 1) {
+      delete state.ratings[k];
+    } else {
+      state.ratings[k] = Math.min(10, Math.round(s));
+      // Rating a title also marks it as watched if not already
+      if (!state.watched[k]) {
+        state.watched[k] = Object.assign(c, { watchedAt: Date.now() });
+        if (state.watchlist[k]) delete state.watchlist[k];
+      }
+    }
+    save();
+    return state.ratings[k] || 0;
+  }
+
+  function getFeedback(id, type) {
+    return state.feedback[itemKey(id, type)] || null;
+  }
+
+  function setFeedback(item, type, value) {
+    const c = compactItem(item, type);
+    const k = itemKey(c.id, c.type);
+    if (!value) delete state.feedback[k];
+    else state.feedback[k] = value;
+    save();
+    return state.feedback[k] || null;
+  }
+
+  function getNote(id, type) {
+    return state.notes[itemKey(id, type)] || '';
+  }
+
+  function setNote(id, type, text) {
+    const k = itemKey(id, type);
+    const trimmed = String(text || '').trim();
+    if (!trimmed) delete state.notes[k];
+    else state.notes[k] = trimmed;
+    save();
+  }
+
+  function isFollowed(personId) {
+    return Boolean(state.followed[String(personId)]);
+  }
+
+  function toggleFollow(person) {
+    const id = String(person.id);
+    if (state.followed[id]) {
+      delete state.followed[id];
+      save();
+      return false;
+    }
+    state.followed[id] = {
+      id: Number(person.id),
+      name: person.name || 'Sconosciuto',
+      profile_path: person.profile_path || '',
+      role: person.known_for_department || person.role || '',
+      followedAt: Date.now()
+    };
+    save();
+    return true;
+  }
+
+  function getFollowed() {
+    return Object.values(state.followed).sort((a, b) => (b.followedAt || 0) - (a.followedAt || 0));
+  }
+
+  function getApiKey() {
+    return String(state.apiKey || '').trim();
+  }
+
+  function setApiKey(key) {
+    state.apiKey = String(key || '').trim();
+    save();
+  }
+
+  function exportAll() {
+    return JSON.stringify(Object.assign({ exportedAt: new Date().toISOString() }, state), null, 2);
+  }
+
+  function importAll(jsonText) {
+    const parsed = JSON.parse(jsonText);
+    if (!parsed || typeof parsed !== 'object') throw new Error('File non valido');
+    state = Object.assign(defaultState(), {
+      apiKey: typeof parsed.apiKey === 'string' ? parsed.apiKey : state.apiKey,
+      watched: parsed.watched && typeof parsed.watched === 'object' ? parsed.watched : {},
+      watchlist: parsed.watchlist && typeof parsed.watchlist === 'object' ? parsed.watchlist : {},
+      continueWatching: parsed.continueWatching && typeof parsed.continueWatching === 'object' ? parsed.continueWatching : {},
+      ratings: parsed.ratings && typeof parsed.ratings === 'object' ? parsed.ratings : {},
+      feedback: parsed.feedback && typeof parsed.feedback === 'object' ? parsed.feedback : {},
+      notes: parsed.notes && typeof parsed.notes === 'object' ? parsed.notes : {},
+      followed: parsed.followed && typeof parsed.followed === 'object' ? parsed.followed : {},
+      sync: Object.assign(defaultState().sync, state.sync)
+    });
+    save();
+  }
+
+  // ==================== CLOUD SYNC (GitHub Gist - compatible with StreamFlix Desktop) ====================
+  function getSyncConfig() {
+    return Object.assign({ token: '', gistId: '', auto: false, lastAt: 0 }, state.sync || {});
+  }
+
+  function setSyncConfig(patch) {
+    state.sync = Object.assign(getSyncConfig(), patch || {});
+    save(false);
+  }
+
+  function setOnChange(fn) {
+    onChangeHandler = typeof fn === 'function' ? fn : null;
+  }
+
+  function mergeTimestampedMap(target, source, tsField) {
+    const out = Object.assign({}, target || {});
+    for (const [k, item] of Object.entries(source || {})) {
+      if (!item || typeof item !== 'object') continue;
+      const prev = out[k];
+      if (!prev || (Number(item[tsField]) || 0) >= (Number(prev[tsField]) || 0)) {
+        out[k] = Object.assign({}, prev || {}, item);
+      }
+    }
+    return out;
+  }
+
+  function mergeFromRemotePayload(parsed) {
+    if (!parsed || typeof parsed !== 'object') throw new Error('Contenuto sync non valido.');
+
+    // 1. Merge Tracker native state (if present)
+    const tr = parsed.trackerState && typeof parsed.trackerState === 'object' ? parsed.trackerState : null;
+    if (tr) {
+      state.watched = mergeTimestampedMap(state.watched, tr.watched, 'watchedAt');
+      state.watchlist = mergeTimestampedMap(state.watchlist, tr.watchlist, 'addedAt');
+      state.continueWatching = mergeTimestampedMap(state.continueWatching, tr.continueWatching, 'updatedAt');
+      state.followed = mergeTimestampedMap(state.followed, tr.followed, 'followedAt');
+      state.ratings = Object.assign({}, state.ratings, tr.ratings || {});
+      state.feedback = Object.assign({}, state.feedback, tr.feedback || {});
+      state.notes = Object.assign({}, state.notes, tr.notes || {});
+    }
+
+    // 2. Also merge StreamFlix Desktop/Browser profilesState (so PC .exe and Tracker stay 100% synced!)
+    const prof = parsed.profilesState && Array.isArray(parsed.profilesState.profiles)
+      ? (parsed.profilesState.profiles.find((p) => p.id === parsed.profilesState.activeProfileId) || parsed.profilesState.profiles[0])
+      : null;
+
+    if (prof) {
+      for (const f of prof.finished || []) {
+        if (!f || !f.id) continue;
+        const c = compactItem(f, f.type);
+        const k = itemKey(c.id, c.type);
+        const prev = state.watched[k];
+        if (!prev || (Number(f.finishedAt) || 0) >= (Number(prev.watchedAt) || 0)) {
+          state.watched[k] = Object.assign(prev || {}, c, { watchedAt: Number(f.finishedAt) || Date.now() });
+        }
+      }
+      for (const m of prof.myList || []) {
+        if (!m || !m.id) continue;
+        const c = compactItem(m, m.type);
+        const k = itemKey(c.id, c.type);
+        const prev = state.watchlist[k];
+        if (!prev || (Number(m.addedAt) || 0) >= (Number(prev.addedAt) || 0)) {
+          state.watchlist[k] = Object.assign(prev || {}, c, { addedAt: Number(m.addedAt) || Date.now() });
+        }
+      }
+      for (const h of prof.history || []) {
+        if (!h || (!h.tmdbId && !h.id)) continue;
+        const id = Number(h.tmdbId || h.id);
+        const c = compactItem(Object.assign({}, h, {
+          id,
+          poster_path: h.poster_path || h.poster || '',
+          backdrop_path: h.backdrop_path || h.backdrop || ''
+        }), h.type);
+        const k = itemKey(c.id, c.type);
+        const prev = state.continueWatching[k];
+        const ts = Number(h.updatedAt) || 0;
+        if (!prev || ts >= (Number(prev.updatedAt) || 0)) {
+          state.continueWatching[k] = Object.assign(prev || {}, c, {
+            season: Number(h.season) || 1,
+            episode: Number(h.episode) || 1,
+            episodeTitle: h.episodeTitle || '',
+            currentTime: Math.max(0, Number(h.currentTime) || 0),
+            duration: Math.max(0, Number(h.duration) || 0),
+            progress: Math.min(100, Math.max(0, Number(h.progress) || 0)),
+            updatedAt: ts || Date.now()
+          });
+        }
+      }
+      for (const fb of prof.feedback || []) {
+        if (!fb || !fb.id || (fb.sentiment !== 'like' && fb.sentiment !== 'dislike')) continue;
+        state.feedback[itemKey(fb.id, fb.type)] = fb.sentiment;
+      }
+      for (const p of prof.followedPeople || []) {
+        if (!p || !p.id) continue;
+        const id = String(p.id);
+        const prev = state.followed[id];
+        if (!prev || (Number(p.followedAt) || 0) >= (Number(prev.followedAt) || 0)) {
+          state.followed[id] = {
+            id: Number(p.id),
+            name: p.name || 'Sconosciuto',
+            profile_path: p.profile_path || '',
+            role: p.role || '',
+            followedAt: Number(p.followedAt) || Date.now()
+          };
+        }
+      }
+    }
+
+    suppressNotify = true;
+    try { save(false); } finally { suppressNotify = false; }
+  }
+
+  function buildUpdatedPayload(existingRemote) {
+    const base = existingRemote && typeof existingRemote === 'object' ? Object.assign({}, existingRemote) : {};
+    base.app = base.app || 'streamflix-tracker';
+    base.version = base.version || '1.8.1';
+    base.syncedAt = new Date().toISOString();
+    base.trackerState = {
+      watched: state.watched,
+      watchlist: state.watchlist,
+      continueWatching: state.continueWatching,
+      ratings: state.ratings,
+      feedback: state.feedback,
+      notes: state.notes,
+      followed: state.followed
+    };
+
+    // Keep Desktop/Browser profilesState in sync too (non-destructive merge into active profile)
+    if (base.profilesState && Array.isArray(base.profilesState.profiles) && base.profilesState.profiles.length > 0) {
+      const prof = base.profilesState.profiles.find((p) => p.id === base.profilesState.activeProfileId) || base.profilesState.profiles[0];
+      if (prof) {
+        const listMerge = (arr, mapItems, keyFn, tsFn) => {
+          const m = new Map();
+          for (const x of [...(arr || []), ...mapItems]) {
+            if (!x) continue;
+            const k = keyFn(x);
+            const prev = m.get(k);
+            if (!prev || (Number(tsFn(x)) || 0) >= (Number(tsFn(prev)) || 0)) m.set(k, Object.assign({}, prev || {}, x));
+          }
+          return Array.from(m.values()).sort((a, b) => (Number(tsFn(b)) || 0) - (Number(tsFn(a)) || 0));
+        };
+        prof.finished = listMerge(
+          prof.finished,
+          getWatched().map((w) => Object.assign({}, w, { finishedAt: w.watchedAt || Date.now() })),
+          (x) => `${x.type || 'movie'}_${x.id}`,
+          (x) => x.finishedAt || 0
+        ).slice(0, 300);
+        prof.myList = listMerge(
+          prof.myList,
+          getWatchlist().map((w) => Object.assign({}, w, { addedAt: w.addedAt || Date.now() })),
+          (x) => `${x.type || 'movie'}_${x.id}`,
+          (x) => x.addedAt || 0
+        );
+        prof.history = listMerge(
+          prof.history,
+          getContinueWatching().map((h) => ({
+            id: h.id,
+            tmdbId: h.id,
+            type: h.type || 'movie',
+            title: h.title,
+            poster: h.poster_path || '',
+            backdrop: h.backdrop_path || '',
+            season: h.season || 1,
+            episode: h.episode || 1,
+            episodeTitle: h.episodeTitle || '',
+            genre_ids: h.genre_ids || [],
+            vote_average: h.vote_average || 0,
+            release_date: h.release_date || '',
+            currentTime: h.currentTime || 0,
+            duration: h.duration || 0,
+            progress: h.progress || 0,
+            updatedAt: h.updatedAt || Date.now()
+          })),
+          (x) => `${x.type || 'movie'}_${x.tmdbId || x.id}`,
+          (x) => x.updatedAt || 0
+        ).slice(0, 60);
+        prof.followedPeople = listMerge(
+          prof.followedPeople,
+          getFollowed(),
+          (x) => String(x.id),
+          (x) => x.followedAt || 0
+        ).slice(0, 200);
+      }
+    }
+    return base;
+  }
+
+  function countPayloadItems(parsed) {
+    if (!parsed || typeof parsed !== 'object') return 0;
+    let total = 0;
+    const profs = parsed.profilesState && Array.isArray(parsed.profilesState.profiles) ? parsed.profilesState.profiles : [];
+    for (const p of profs) {
+      total += (Array.isArray(p.finished) ? p.finished.length : 0);
+      total += (Array.isArray(p.myList) ? p.myList.length : 0);
+      total += (Array.isArray(p.history) ? p.history.length : 0);
+      total += (Array.isArray(p.feedback) ? p.feedback.length : 0);
+      total += (Array.isArray(p.followedPeople) ? p.followedPeople.length : 0);
+    }
+    const tr = parsed.trackerState && typeof parsed.trackerState === 'object' ? parsed.trackerState : null;
+    if (tr) {
+      total += Object.keys(tr.watched || {}).length;
+      total += Object.keys(tr.watchlist || {}).length;
+      total += Object.keys(tr.continueWatching || {}).length;
+      total += Object.keys(tr.ratings || {}).length;
+      total += Object.keys(tr.followed || {}).length;
+    }
+    return total;
+  }
+
+  async function discoverExistingGist(token) {
+    const resp = await fetch('https://api.github.com/gists?per_page=30', {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: 'application/vnd.github+json'
+      }
+    });
+    if (!resp.ok) {
+      throw new Error(resp.status === 401 ? 'Token GitHub non valido o scaduto.' : `Errore GitHub Gist (HTTP ${resp.status}).`);
+    }
+    const list = await resp.json();
+    const candidates = (Array.isArray(list) ? list : []).filter((g) => g && g.files && g.files['streamflix-sync.json']);
+    if (!candidates.length) return null;
+    let bestId = candidates[0].id;
+    let bestScore = -1;
+    let bestObj = null;
+    for (const c of candidates) {
+      try {
+        const dResp = await fetch(`https://api.github.com/gists/${encodeURIComponent(c.id)}`, {
+          headers: {
+            Authorization: `Bearer ${token}`,
+            Accept: 'application/vnd.github+json'
+          }
+        });
+        if (!dResp.ok) continue;
+        const dData = await dResp.json();
+        const content = dData?.files?.['streamflix-sync.json']?.content;
+        if (!content) continue;
+        const obj = JSON.parse(content);
+        const score = countPayloadItems(obj);
+        if (score > bestScore) {
+          bestScore = score;
+          bestId = c.id;
+          bestObj = obj;
+        }
+      } catch {}
+    }
+    if (bestId) setSyncConfig({ gistId: bestId });
+    return bestObj ? { id: bestId, payload: bestObj } : null;
+  }
+
+  async function fetchRemoteGist() {
+    let { token, gistId } = getSyncConfig();
+    if (!token) throw new Error('Inserisci prima un GitHub Token con permesso gist.');
+    if (!gistId) {
+      const found = await discoverExistingGist(token);
+      if (found) return found.payload;
+      throw new Error('Nessun Gist StreamFlix trovato sul tuo account.');
+    }
+    const resp = await fetch(`https://api.github.com/gists/${encodeURIComponent(gistId)}`, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: 'application/vnd.github+json'
+      }
+    });
+    if (!resp.ok) {
+      throw new Error(resp.status === 404 ? 'Gist ID non trovato.' : resp.status === 401 ? 'Token GitHub non valido o scaduto.' : `Errore GitHub Gist (HTTP ${resp.status}).`);
+    }
+    const data = await resp.json();
+    const file = data?.files?.['streamflix-sync.json'];
+    if (!file?.content) throw new Error('File streamflix-sync.json assente nel Gist.');
+    return JSON.parse(file.content);
+  }
+
+  async function cloudSyncPull() {
+    const remote = await fetchRemoteGist();
+    mergeFromRemotePayload(remote);
+    setSyncConfig({ lastAt: Date.now() });
+    return { gistId: getSyncConfig().gistId, lastAt: state.sync.lastAt };
+  }
+
+  async function cloudSyncPush(existingRemote = null) {
+    let { token, gistId } = getSyncConfig();
+    if (!token) throw new Error('Inserisci prima un GitHub Token con permesso gist.');
+    let remoteObj = existingRemote;
+    if (!remoteObj && !gistId) {
+      try {
+        const found = await discoverExistingGist(token);
+        if (found) {
+          gistId = found.id;
+          remoteObj = found.payload;
+        }
+      } catch {}
+    } else if (!remoteObj && gistId) {
+      try { remoteObj = await fetchRemoteGist(); } catch {}
+    }
+    const payload = buildUpdatedPayload(remoteObj);
+    const url = gistId ? `https://api.github.com/gists/${encodeURIComponent(gistId)}` : 'https://api.github.com/gists';
+    const resp = await fetch(url, {
+      method: gistId ? 'PATCH' : 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: 'application/vnd.github+json',
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        description: 'StreamFlix Multi-Device Sync Data',
+        public: false,
+        files: {
+          'streamflix-sync.json': { content: JSON.stringify(payload, null, 2) }
+        }
+      })
+    });
+    if (!resp.ok) {
+      throw new Error(resp.status === 401 ? 'Token GitHub non valido o scaduto.' : `Errore GitHub Gist (HTTP ${resp.status}).`);
+    }
+    const data = await resp.json();
+    setSyncConfig({ gistId: data?.id || gistId, lastAt: Date.now() });
+    return { gistId: state.sync.gistId, lastAt: state.sync.lastAt };
+  }
+
+  async function cloudSyncNow() {
+    let { token, gistId } = getSyncConfig();
+    if (!token) throw new Error('Inserisci prima un GitHub Token con permesso gist.');
+    let remote = null;
+    if (!gistId) {
+      const found = await discoverExistingGist(token);
+      if (found) {
+        gistId = found.id;
+        remote = found.payload;
+        mergeFromRemotePayload(remote);
+      }
+    } else {
+      remote = await fetchRemoteGist();
+      mergeFromRemotePayload(remote);
+    }
+    return await cloudSyncPush(remote);
+  }
+
+  // Lightweight taste match computed from watched, ratings, feedback & watchlist
+  function computeMatch(item) {
+    const genreScores = new Map();
+    const maxWeight = () => Math.max(1, ...Array.from(genreScores.values()).map((v) => Math.abs(v)));
+
+    const apply = (entry, w) => {
+      for (const g of entry.genre_ids || []) {
+        genreScores.set(g, (genreScores.get(g) || 0) + w);
+      }
+    };
+
+    for (const w of getWatched()) {
+      const k = itemKey(w.id, w.type);
+      const r = Number(state.ratings[k]) || 0;
+      const fb = state.feedback[k];
+      let weight = 1.5;
+      if (r >= 8) weight = 3.5;
+      else if (r >= 6) weight = 1.8;
+      else if (r > 0 && r <= 4) weight = -2.5;
+      if (fb === 'like') weight += 2;
+      if (fb === 'dislike') weight = -3;
+      apply(w, weight);
+    }
+    for (const wl of getWatchlist()) apply(wl, 1.2);
+
+    const vote = Number(item.vote_average) || 6.5;
+    const voteNorm = Math.max(0, Math.min(1, (vote - 4.5) / 4.5));
+
+    if (!genreScores.size) {
+      return Math.max(58, Math.min(98, Math.round(58 + voteNorm * 38)));
+    }
+
+    const gids = Array.isArray(item.genre_ids)
+      ? item.genre_ids.map(Number)
+      : Array.isArray(item.genres)
+        ? item.genres.map((g) => Number(g.id))
+        : [];
+
+    const maxW = maxWeight();
+    let aff = 0;
+    let neg = 0;
+    for (const g of gids) {
+      const v = (genreScores.get(g) || 0) / maxW;
+      if (v > 0) aff += v;
+      else neg += -v;
+    }
+    const gPos = gids.length ? Math.min(1, aff / Math.min(gids.length, 2)) : 0.4;
+    const gNeg = gids.length ? Math.min(1, neg / gids.length) : 0;
+    const raw = Math.max(0, Math.min(1, 0.58 * gPos + 0.34 * voteNorm + 0.08 - 0.45 * gNeg));
+    return Math.max(48, Math.min(99, Math.round(48 + raw * 51)));
+  }
+
+  global.SFStorage = {
+    itemKey,
+    compactItem,
+    isWatched,
+    toggleWatched,
+    getWatched,
+    getContinueWatching,
+    saveContinueEntry,
+    removeContinueEntry,
+    isInWatchlist,
+    toggleWatchlist,
+    getWatchlist,
+    getRating,
+    setRating,
+    getFeedback,
+    setFeedback,
+    getNote,
+    setNote,
+    isFollowed,
+    toggleFollow,
+    getFollowed,
+    getApiKey,
+    setApiKey,
+    exportAll,
+    importAll,
+    getSyncConfig,
+    setSyncConfig,
+    setOnChange,
+    cloudSyncPull,
+    cloudSyncPush,
+    cloudSyncNow,
+    computeMatch
+  };
+})(window);
