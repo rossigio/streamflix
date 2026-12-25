@@ -1193,8 +1193,8 @@
 
   function syncStatusUI() {
     const cfg = St.getSyncConfig();
-    if ($('sync-github-token')) $('sync-github-token').value = cfg.token || '';
-    if ($('sync-gist-id')) $('sync-gist-id').value = cfg.gistId || '';
+    if ($('sync-github-token') && document.activeElement !== $('sync-github-token')) $('sync-github-token').value = cfg.token || '';
+    if ($('sync-gist-id') && document.activeElement !== $('sync-gist-id')) $('sync-gist-id').value = cfg.gistId || '';
     if ($('sync-auto-toggle')) $('sync-auto-toggle').checked = Boolean(cfg.auto);
     const badge = $('sync-status-badge');
     if (!badge) return;
@@ -1227,6 +1227,12 @@
     document.body.classList.add('modal-open');
   }
   function closeSettings() {
+    if ($('sync-github-token') && $('sync-gist-id')) {
+      St.setSyncConfig({
+        token: $('sync-github-token').value.trim(),
+        gistId: $('sync-gist-id').value.trim()
+      });
+    }
     $('modal-settings').classList.add('hidden');
     if ($('modal-detail').classList.contains('hidden') && $('modal-person').classList.contains('hidden')) {
       document.body.classList.remove('modal-open');
@@ -1352,8 +1358,13 @@
         gistId: $('sync-gist-id').value.trim()
       });
     };
+    $('sync-github-token')?.addEventListener('input', () => { saveSyncInputs(); syncStatusUI(); });
+    $('sync-gist-id')?.addEventListener('input', () => { saveSyncInputs(); syncStatusUI(); });
     $('sync-github-token')?.addEventListener('change', () => { saveSyncInputs(); syncStatusUI(); });
     $('sync-gist-id')?.addEventListener('change', () => { saveSyncInputs(); syncStatusUI(); });
+    window.addEventListener('pagehide', () => {
+      if (!$('modal-settings').classList.contains('hidden')) saveSyncInputs();
+    });
     $('sync-auto-toggle')?.addEventListener('change', (e) => {
       St.setSyncConfig({ auto: e.target.checked });
       toast(e.target.checked ? 'Auto-sync cloud attivato' : 'Auto-sync cloud disattivato');
