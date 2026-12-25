@@ -53,6 +53,7 @@
     document.querySelectorAll('.bottom-nav-btn[data-bnav]').forEach((b) => b.classList.toggle('active', b.dataset.bnav === view));
     window.scrollTo({ top: 0, behavior: 'smooth' });
     if (view === 'home') loadHome();
+    if (view === 'calendar') renderCalendar();
     if (view === 'watched') renderWatched();
     if (view === 'watchlist') renderWatchlist();
     if (view === 'followed') renderFollowed();
@@ -784,6 +785,151 @@
     for (const it of list) grid.appendChild(createMediaCard(it, { type: it.type }));
   }
 
+  // ==================== CALENDAR (PROSSIME USCITE) ====================
+  let calendarItemsCache = null;
+  let calendarLoadedAt = 0;
+
+  async function loadCalendarItems(force = false) {
+    if (!force && calendarItemsCache && Date.now() - calendarLoadedAt < 10 * 60 * 1000) {
+      return calendarItemsCache;
+    }
+    const [upMovies, nowMovies, onAirTv] = await Promise.all([
+      Api.getUpcomingMovies().catch(() => ({ results: [] })),
+      Api.getNowPlayingMovies().catch(() => ({ results: [] })),
+      Api.getOnTheAirTv().catch(() => ({ results: [] }))
+    ]);
+    const list = [];
+    const seen = new Set();
+
+    const add = (raw, type, dateStr) => {
+      if (!raw || !raw.id || !dateStr) return;
+      const k = `${type}_${raw.id}`;
+      if (seen.has(k)) return;
+      seen.add(k);
+      const d = daysUntil(dateStr);
+      if (d === null || d < -7) return;
+      list.push(Object.assign({}, raw, {
+        media_type: type,
+        type,
+        _releaseDate: dateStr,
+        _daysUntil: d
+      }));
+    };
+
+    for (const m of upMovies.results || []) add(m, 'movie', m.release_date);
+    for (const m of nowMovies.results || []) add(m, 'movie', m.release_date);
+    for (const tv of onAirTv.results || []) add(tv, 'tv', tv.first_air_date);
+
+    // Enrich tracked TV shows with exact next_episode_to_air dates
+    const trackedTvIds = new Set();
+    for (const h of St.getContinueWatching()) if (h.type === 'tv') trackedTvIds.add(Number(h.id));
+    for (const w of St.getWatchlist()) if (w.type === 'tv') trackedTvIds.add(Number(w.id));
+    for (const w of St.getWatched()) if (w.type === 'tv') trackedTvIds.add(Number(w.id));
+    await Promise.all(Array.from(trackedTvIds).slice(0, 10).map(async (id) => {
+      try {
+        const d = await Api.getDetails('tv', id);
+        const ne = d?.next_episode_to_air;
+        if (ne?.air_date) {
+          const days = daysUntil(ne.air_date);
+          if (days !== null && days >= 0) {
+            list.push(Object.assign({}, d, {
+              media_type: 'tv',
+              type: 'tv',
+              _releaseDate: ne.air_date,
+              _daysUntil: days,
+              _epTag: `S${ne.season_number}:E${ne.episode_number}`
+            }));
+          }
+        }
+      } catch {}
+    }));
+
+    list.sort((a, b) => a._daysUntil - b._daysUntil || String(a._releaseDate).localeCompare(String(b._releaseDate)));
+    calendarItemsCache = list;
+    calendarLoadedAt = Date.now();
+    return list;
+  }
+
+  async function renderCalendar(force = false) {
+    const container = $('calendar-groups');
+    if (!container) return;
+    const typeFilter = $('calendar-filter-type')?.value || 'all';
+    const rangeFilter = $('calendar-filter-range')?.value || 'all';
+    container.innerHTML = buildSkeletonHtml(1);
+
+    try {
+      let items = await loadCalendarItems(force);
+      if (typeFilter !== 'all') items = items.filter((x) => x.type === typeFilter);
+      if (rangeFilter !== 'all') {
+        const maxD = Number(rangeFilter);
+        items = items.filter((x) => x._daysUntil <= maxD);
+      }
+      if (!items.length) {
+        container.innerHTML = '<div class="empty"><h3>Nessuna uscita trovata</h3><p>Prova ad ampliare l\'intervallo o cambiare filtro.</p></div>';
+        return;
+      }
+
+      const groups = [
+        { title: 'Oggi e in sala ora', items: items.filter((x) => x._daysUntil <= 0) },
+        { title: 'Prossimi 7 giorni', items: items.filter((x) => x._daysUntil >= 1 && x._daysUntil <= 7) },
+        { title: 'Prossimi 30 giorni', items: items.filter((x) => x._daysUntil >= 8 && x._daysUntil <= 30) },
+        { title: 'Più avanti', items: items.filter((x) => x._daysUntil > 30) }
+      ].filter((g) => g.items.length > 0);
+
+      container.innerHTML = '';
+      for (const g of groups) {
+        const sec = document.createElement('section');
+        sec.className = 'calendar-group';
+        sec.innerHTML = `<div class="calendar-group-head"><h2>${esc(g.title)}</h2><span class="muted small">${g.items.length} titoli</span></div><div class="calendar-list"></div>`;
+        const listEl = sec.querySelector('.calendar-list');
+
+        for (const it of g.items) {
+          const poster = it.poster_path ? Api.imgUrl(it.poster_path, 'w154') : '';
+          const dLabel = it._daysUntil < 0
+            ? 'Già uscito'
+            : it._daysUntil === 0
+              ? 'Esce oggi'
+              : it._daysUntil === 1
+                ? 'Domani'
+                : `Tra ${it._daysUntil} giorni`;
+          const dateIt = new Date(it._releaseDate + 'T00:00:00').toLocaleDateString('it-IT', { day: '2-digit', month: 'short', year: 'numeric' });
+          const inList = St.isInWatchlist(it.id, it.type);
+          const badgeClass = it._daysUntil <= 0 ? 'is-today' : (it.type === 'tv' ? 'is-tv' : '');
+
+          const row = document.createElement('article');
+          row.className = 'calendar-item';
+          row.innerHTML =
+            `${poster ? `<img class="calendar-thumb" src="${esc(poster)}" alt="${esc(titleOf(it))}" loading="lazy" decoding="async" />` : '<div class="calendar-thumb"></div>'}` +
+            `<div class="calendar-info">` +
+              `<div class="calendar-title">${esc(titleOf(it))}</div>` +
+              `<div class="calendar-meta">${it.type === 'tv' ? 'Serie TV' : 'Film'}${it._epTag ? ` · ${esc(it._epTag)}` : ''} · ${esc(dateIt)}</div>` +
+              `<span class="calendar-countdown ${badgeClass}">${esc(dLabel)}</span>` +
+            `</div>` +
+            `<div class="calendar-actions">` +
+              `<button type="button" class="btn ${inList ? 'btn-active' : 'btn-ghost'} btn-sm" data-cal-list>${inList ? '✓' : '+'}</button>` +
+            `</div>`;
+          row.querySelector('.calendar-thumb').addEventListener('click', () => openDetail(it, it.type));
+          row.querySelector('.calendar-info').addEventListener('click', () => openDetail(it, it.type));
+          const listBtn = row.querySelector('[data-cal-list]');
+          listBtn.title = inList ? 'Rimuovi da Da vedere' : 'Aggiungi a Da vedere';
+          listBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const added = St.toggleWatchlist(it, it.type);
+            listBtn.className = `btn ${added ? 'btn-active' : 'btn-ghost'} btn-sm`;
+            listBtn.textContent = added ? '✓' : '+';
+            updateNavCounts();
+            toast(added ? 'Aggiunto a Da vedere' : 'Rimosso da Da vedere');
+          });
+          listEl.appendChild(row);
+        }
+        container.appendChild(sec);
+      }
+    } catch {
+      container.innerHTML = '<div class="empty"><h3>Impossibile caricare il calendario</h3><p>Controlla la connessione e riprova.</p></div>';
+    }
+  }
+
+  // ==================== WATCHLIST ====================
   function renderWatchlist() {
     const typeFilter = $('watchlist-filter-type').value;
     let list = St.getWatchlist().sort((a, b) => (b.addedAt || 0) - (a.addedAt || 0));
@@ -1645,94 +1791,97 @@
       else switchView(target);
     });
 
-    // Live instant search with debounce + AbortController
+    // Auto-hiding compact navbar on scroll
+    const navbar = $('navbar');
+    let lastScrollY = window.scrollY || 0;
+    let navTicking = false;
+    window.addEventListener('scroll', () => {
+      if (navTicking) return;
+      navTicking = true;
+      requestAnimationFrame(() => {
+        const y = window.scrollY || 0;
+        const searchOpen = $('search-expand')?.classList.contains('is-open');
+        if (navbar && !searchOpen && !document.body.classList.contains('modal-open')) {
+          if (y > 90 && y > lastScrollY + 6) navbar.classList.add('is-hidden');
+          else if (y < lastScrollY - 6 || y <= 60) navbar.classList.remove('is-hidden');
+        }
+        lastScrollY = y;
+        navTicking = false;
+      });
+    }, { passive: true });
+
+    // Expandable search bar + live instant results rendered directly as media cards
+    const searchExpand = $('search-expand');
+    const searchToggle = $('btn-search-toggle');
+    const searchClose = $('btn-search-close');
     const searchInput = $('search-input');
-    const searchDD = $('search-dropdown');
     let searchTimer = null;
-    let searchAbort = null;
+    let previousViewBeforeSearch = 'home';
 
-    const hideSearchDD = () => searchDD?.classList.add('hidden');
+    const openSearchBar = () => {
+      searchExpand?.classList.add('is-open');
+      searchToggle?.setAttribute('aria-expanded', 'true');
+      navbar?.classList.remove('is-hidden');
+      setTimeout(() => searchInput?.focus(), 40);
+    };
 
-    const runLiveSearch = async (q) => {
-      if (!searchDD) return;
-      if (searchAbort) searchAbort.abort();
-      if (q.length < 2) {
-        hideSearchDD();
-        return;
-      }
-      searchAbort = new AbortController();
-      searchDD.innerHTML = '<div class="search-dd-empty">Ricerca…</div>';
-      searchDD.classList.remove('hidden');
-      try {
-        const res = await Api.searchMulti(q, 1, searchAbort.signal);
-        const rows = (res.results || []).filter((x) => x.media_type === 'movie' || x.media_type === 'tv' || x.media_type === 'person').slice(0, 7);
-        if (!rows.length) {
-          searchDD.innerHTML = '<div class="search-dd-empty">Nessun risultato trovato.</div>';
-          return;
-        }
-        searchDD.innerHTML = '';
-        for (const r of rows) {
-          const isPerson = r.media_type === 'person';
-          const imgPath = isPerson ? r.profile_path : r.poster_path;
-          const thumb = imgPath ? Api.imgUrl(imgPath, isPerson ? 'w185' : 'w154') : '';
-          const typeLabel = isPerson ? 'Persona' : (r.media_type === 'tv' ? 'Serie TV' : 'Film');
-          const sub = [typeLabel, isPerson ? '' : yearOf(r), !isPerson && r.vote_average ? `★ ${Number(r.vote_average).toFixed(1)}` : ''].filter(Boolean).join(' · ');
-          const btn = document.createElement('button');
-          btn.type = 'button';
-          btn.className = 'search-dd-item';
-          btn.innerHTML =
-            `${thumb ? `<img class="search-dd-thumb ${isPerson ? 'is-round' : ''}" src="${esc(thumb)}" alt="" decoding="async" />` : `<div class="search-dd-thumb ${isPerson ? 'is-round' : ''}"></div>`}` +
-            `<div class="search-dd-info"><span class="search-dd-title">${esc(titleOf(r))}</span><span class="search-dd-sub">${esc(sub)}</span></div>`;
-          btn.addEventListener('click', () => {
-            hideSearchDD();
-            if (isPerson) openPerson(r.id, r);
-            else openDetail(r, r.media_type);
-          });
-          searchDD.appendChild(btn);
-        }
-        const allBtn = document.createElement('button');
-        allBtn.type = 'button';
-        allBtn.className = 'search-dd-all';
-        allBtn.textContent = `Vedi tutti i risultati per "${q}" →`;
-        allBtn.addEventListener('click', () => {
-          hideSearchDD();
-          exploreState.query = q;
-          switchView('explore');
-          runExplore(1);
-        });
-        searchDD.appendChild(allBtn);
-      } catch (err) {
-        if (err && err.name === 'AbortError') return;
-        searchDD.innerHTML = '<div class="search-dd-empty">Errore di ricerca.</div>';
+    const closeSearchBar = ({ restoreView = false } = {}) => {
+      clearTimeout(searchTimer);
+      searchExpand?.classList.remove('is-open');
+      searchToggle?.setAttribute('aria-expanded', 'false');
+      if (searchInput) searchInput.value = '';
+      if (restoreView && activeView === 'explore' && exploreState.query) {
+        exploreState.query = '';
+        switchView(previousViewBeforeSearch || 'home');
       }
     };
+
+    searchToggle?.addEventListener('click', openSearchBar);
+    searchClose?.addEventListener('click', () => closeSearchBar({ restoreView: true }));
 
     searchInput?.addEventListener('input', (e) => {
       clearTimeout(searchTimer);
       const q = e.target.value.trim();
-      if (q.length < 2) { hideSearchDD(); return; }
-      searchTimer = setTimeout(() => runLiveSearch(q), 220);
-    });
-    searchInput?.addEventListener('focus', () => {
-      if (searchInput.value.trim().length >= 2 && searchDD?.children.length) {
-        searchDD.classList.remove('hidden');
+      if (q.length === 0) {
+        if (activeView === 'explore' && exploreState.query) {
+          exploreState.query = '';
+          switchView(previousViewBeforeSearch || 'home');
+        }
+        return;
       }
+      if (q.length < 2) return;
+      searchTimer = setTimeout(() => {
+        if (activeView !== 'explore') previousViewBeforeSearch = activeView;
+        exploreState.query = q;
+        if (activeView !== 'explore') switchView('explore');
+        runExplore(1);
+      }, 240);
     });
-    document.addEventListener('click', (e) => {
-      if (!e.target.closest('#search-form')) hideSearchDD();
+
+    searchInput?.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        closeSearchBar({ restoreView: true });
+      }
     });
 
     $('search-form').addEventListener('submit', (e) => {
       e.preventDefault();
-      hideSearchDD();
-      exploreState.query = $('search-input').value.trim();
-      switchView('explore');
+      clearTimeout(searchTimer);
+      const q = $('search-input').value.trim();
+      if (!q) return;
+      if (activeView !== 'explore') previousViewBeforeSearch = activeView;
+      exploreState.query = q;
+      if (activeView !== 'explore') switchView('explore');
       runExplore(1);
     });
 
     $('watched-filter-type').addEventListener('change', renderWatched);
     $('watched-sort').addEventListener('change', renderWatched);
     $('watchlist-filter-type').addEventListener('change', renderWatchlist);
+    $('calendar-filter-type')?.addEventListener('change', () => renderCalendar(false));
+    $('calendar-filter-range')?.addEventListener('change', () => renderCalendar(false));
+    $('calendar-refresh')?.addEventListener('click', () => renderCalendar(true));
 
     // Modals close
     $('btn-close-detail').addEventListener('click', closeDetail);

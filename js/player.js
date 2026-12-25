@@ -103,6 +103,7 @@
       this.lastTracked = { currentTime: 0, duration: 0 };
       this.lastRealMessageAt = 0;
       this.lastStreamUrl = '';
+      this.externalActive = false;
       this.timeTimer = null;
       this.loaderHintTimer = null;
       this.resumeHideTimer = null;
@@ -498,7 +499,8 @@
     startTracking() {
       this.stopTracking();
       this.timeTimer = setInterval(() => {
-        if (!this.isOpen() || !this.currentMedia || document.hidden) return;
+        if ((!this.isOpen() && !this.externalActive) || !this.currentMedia) return;
+        if (this.isOpen() && document.hidden) return;
         if (Date.now() - this.lastRealMessageAt > 12000) {
           const maxDur = this.lastTracked.duration || Number(this.currentDetails?.runtime || 0) * 60 || 0;
           const next = (this.lastTracked.currentTime || 0) + 10;
@@ -506,6 +508,7 @@
           if (maxDur > 0) this.lastTracked.duration = maxDur;
           this.updateTimeBadge();
           this.persistProgress();
+          if (this.externalActive) this.onCloseCallback?.();
         }
       }, 10000);
     }
@@ -580,7 +583,8 @@
       this.updateTimeBadge();
 
       // If VixSrc is chosen (default or via Auto index 0), open directly in a new tab
-      // without ever showing the black player overlay or starting the idle tracker.
+      // without showing the black player overlay, while still running startTracking() fallback
+      // (+10s every 10s) and postMessage listeners so "Continua a riprodurre" keeps updating.
       const effectiveServer = this.currentServer === 'auto'
         ? AUTO_SERVERS[this.autoIndex % AUTO_SERVERS.length]
         : this.currentServer;
@@ -590,7 +594,10 @@
           directUrl += (directUrl.includes('?') ? '&' : '?') + `startAt=${Math.floor(this.targetResumeTime)}`;
         }
         this.lastStreamUrl = directUrl;
+        this.externalActive = true;
         this.persistProgress();
+        this.fetchDetails(this.currentMedia);
+        this.startTracking();
         this.overlay.classList.add('hidden');
         document.body.classList.remove('player-open');
         global.open(directUrl, '_blank', 'noopener,noreferrer');
@@ -599,6 +606,7 @@
         return;
       }
 
+      this.externalActive = false;
       this.overlay.classList.remove('hidden');
       document.body.classList.add('player-open');
 
@@ -655,6 +663,7 @@
     }
 
     close() {
+      this.externalActive = false;
       this.persistProgress();
       this.stopTracking();
       this.hideResumeToast();
