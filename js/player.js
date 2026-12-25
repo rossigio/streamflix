@@ -426,7 +426,7 @@
       }
       this.lastStreamUrl = url;
       if (this.iframe) {
-        this.iframe.setAttribute('referrerpolicy', 'no-referrer');
+        this.iframe.setAttribute('referrerpolicy', 'origin');
         this.iframe.setAttribute('allowfullscreen', '');
         this.iframe.setAttribute('allow', 'autoplay; fullscreen; encrypted-media; picture-in-picture');
         this.iframe.src = url;
