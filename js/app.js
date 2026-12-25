@@ -31,6 +31,18 @@
     $('count-watched').textContent = String(St.getWatched().length);
     $('count-watchlist').textContent = String(St.getWatchlist().length);
     $('count-followed').textContent = String(St.getFollowed().length);
+    updateNavSyncDot();
+  }
+
+  function updateNavSyncDot() {
+    const dot = $('nav-sync-dot');
+    if (!dot) return;
+    const cfg = St.getSyncConfig();
+    const active = Boolean(cfg.lastAt || (cfg.token && cfg.gistId));
+    dot.classList.toggle('is-synced', active);
+    dot.title = cfg.lastAt
+      ? `Sincronizzato ${new Date(cfg.lastAt).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}`
+      : (active ? 'Cloud Sync configurato' : 'Cloud Sync solo locale');
   }
 
   let activeView = 'home';
@@ -38,6 +50,7 @@
     activeView = view;
     document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.id === `view-${view}`));
     document.querySelectorAll('.nav-link').forEach((b) => b.classList.toggle('active', b.dataset.view === view));
+    document.querySelectorAll('.bottom-nav-btn[data-bnav]').forEach((b) => b.classList.toggle('active', b.dataset.bnav === view));
     window.scrollTo({ top: 0, behavior: 'smooth' });
     if (view === 'home') loadHome();
     if (view === 'watched') renderWatched();
@@ -52,21 +65,29 @@
     const year = yearOf(item);
     const poster = item.poster_path ? Api.imgUrl(item.poster_path, 'w342') : '';
     const watched = St.isWatched(item.id, type);
-    const myRating = St.getRating(item.id, type);
+    const inList = St.isInWatchlist(item.id, type);
     const tmdbVote = Number(item.vote_average) || 0;
     const match = St.computeMatch(item);
+    const relBadge = opts.releaseBadge || item._releaseBadge || '';
+    const relClass = opts.releaseClass || item._releaseClass || '';
 
-    const card = document.createElement('button');
-    card.type = 'button';
+    const card = document.createElement('div');
     card.className = 'card';
+    card.role = 'button';
+    card.tabIndex = 0;
     card.title = title;
     card.innerHTML =
       `<div class="card-poster">` +
-        (poster ? `<img src="${esc(poster)}" alt="${esc(title)}" loading="lazy" />` : `<div class="card-noposter">${esc(title)}</div>`) +
+        (poster ? `<img src="${esc(poster)}" alt="${esc(title)}" loading="lazy" decoding="async" />` : `<div class="card-noposter">${esc(title)}</div>`) +
         `<span class="badge-tl">${type === 'tv' ? 'Serie TV' : 'Film'}</span>` +
-        (watched ? `<span class="badge-tr">✓ Visto</span>` : '') +
-        (myRating ? `<span class="badge-bl">Tu: ${myRating}/10</span>` : tmdbVote > 0 ? `<span class="badge-bl">★ ${tmdbVote.toFixed(1)}</span>` : '') +
+        (relBadge ? `<span class="badge-release ${esc(relClass)}">${esc(relBadge)}</span>` : (watched ? `<span class="badge-tr">✓ Visto</span>` : '')) +
+        (tmdbVote > 0 ? `<span class="badge-bl">★ ${tmdbVote.toFixed(1)}</span>` : '') +
         `<span class="badge-br">${match}%</span>` +
+        `<div class="card-quick-actions">` +
+          `<button type="button" class="card-qa-btn qa-play" data-qa="play" title="Guarda ora" aria-label="Guarda ora">▶</button>` +
+          `<button type="button" class="card-qa-btn ${inList ? 'is-active' : ''}" data-qa="list" title="${inList ? 'Rimuovi da Da vedere' : 'Aggiungi a Da vedere'}" aria-label="Da vedere">${inList ? '✓' : '+'}</button>` +
+          `<button type="button" class="card-qa-btn ${watched ? 'is-active' : ''}" data-qa="seen" title="${watched ? 'Rimuovi da Già visti' : 'Segna come visto'}" aria-label="Già visto">✓</button>` +
+        `</div>` +
       `</div>` +
       `<div class="card-info">` +
         `<div class="card-title">${esc(title)}</div>` +
@@ -75,7 +96,40 @@
 
     const img = card.querySelector('img');
     if (img) img.addEventListener('error', () => { img.replaceWith(Object.assign(document.createElement('div'), { className: 'card-noposter', textContent: title })); });
+
+    card.querySelector('[data-qa="play"]')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      window.SFPlayer?.play(item, { type });
+    });
+    const listBtn = card.querySelector('[data-qa="list"]');
+    listBtn?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const added = St.toggleWatchlist(item, type);
+      listBtn.classList.toggle('is-active', added);
+      listBtn.textContent = added ? '✓' : '+';
+      listBtn.title = added ? 'Rimuovi da Da vedere' : 'Aggiungi a Da vedere';
+      updateNavCounts();
+      toast(added ? 'Aggiunto a Da vedere' : 'Rimosso da Da vedere');
+      if (activeView === 'watchlist') renderWatchlist();
+    });
+    const seenBtn = card.querySelector('[data-qa="seen"]');
+    seenBtn?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const now = St.toggleWatched(item, type);
+      seenBtn.classList.toggle('is-active', now);
+      seenBtn.title = now ? 'Rimuovi da Già visti' : 'Segna come visto';
+      updateNavCounts();
+      toast(now ? 'Segnato come visto' : 'Rimosso da Già visti');
+      if (activeView === 'watched') renderWatched();
+    });
+
     card.addEventListener('click', () => openDetail(item, type));
+    card.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        openDetail(item, type);
+      }
+    });
     return card;
   }
 
@@ -190,17 +244,100 @@
     if (row) rowsEl.prepend(row);
   }
 
+  function buildSkeletonHtml(rows = 2) {
+    let html = '';
+    for (let r = 0; r < rows; r++) {
+      html += '<section class="row"><div class="skel-block skel-title"></div><div class="skel-track">' +
+        Array(6).fill('<div class="skel-block skel-card"></div>').join('') +
+        '</div></section>';
+    }
+    return html;
+  }
+
+  function daysUntil(dateStr) {
+    if (!dateStr) return null;
+    const target = Date.parse(dateStr + 'T00:00:00');
+    if (!Number.isFinite(target)) return null;
+    const now = new Date();
+    const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+    return Math.round((target - today) / 86400000);
+  }
+
+  async function renderEpisodeAlerts(container) {
+    const tvMap = new Map();
+    for (const h of St.getContinueWatching()) if (h.type === 'tv') tvMap.set(Number(h.id), h);
+    for (const w of St.getWatchlist()) if (w.type === 'tv') tvMap.set(Number(w.id), w);
+    for (const w of St.getWatched()) if (w.type === 'tv') tvMap.set(Number(w.id), w);
+    const trackedTv = Array.from(tvMap.values()).slice(0, 8);
+    if (!trackedTv.length) return;
+
+    const alerts = [];
+    await Promise.all(trackedTv.map(async (show) => {
+      try {
+        const d = await Api.getDetails('tv', show.id);
+        const nextEp = d?.next_episode_to_air;
+        const lastEp = d?.last_episode_to_air;
+        if (nextEp?.air_date) {
+          const days = daysUntil(nextEp.air_date);
+          if (days !== null && days >= 0 && days <= 30) {
+            alerts.push({
+              show: Object.assign({}, show, d),
+              label: days === 0 ? `S${nextEp.season_number}:E${nextEp.episode_number} · Oggi!` : `S${nextEp.season_number}:E${nextEp.episode_number} · Tra ${days}g`,
+              sort: days
+            });
+            return;
+          }
+        }
+        if (lastEp?.air_date) {
+          const daysAgo = daysUntil(lastEp.air_date);
+          if (daysAgo !== null && daysAgo >= -14 && daysAgo <= 0) {
+            alerts.push({
+              show: Object.assign({}, show, d),
+              label: `Nuovo ep. S${lastEp.season_number}:E${lastEp.episode_number}`,
+              sort: Math.abs(daysAgo) + 0.5
+            });
+          }
+        }
+      } catch {}
+    }));
+
+    if (!alerts.length || !container.isConnected) return;
+    alerts.sort((a, b) => a.sort - b.sort);
+    const old = $('home-ep-alerts');
+    if (old) old.remove();
+    const wrap = document.createElement('section');
+    wrap.id = 'home-ep-alerts';
+    wrap.className = 'ep-alerts-wrap';
+    wrap.innerHTML = `<div class="ep-alerts-head"><h2>Nuovi episodi e stagioni</h2><span class="muted small">${alerts.length} in arrivo o appena usciti</span></div><div class="ep-alerts-list"></div>`;
+    const list = wrap.querySelector('.ep-alerts-list');
+    for (const a of alerts.slice(0, 10)) {
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'ep-alert-chip';
+      const poster = a.show.poster_path ? Api.imgUrl(a.show.poster_path, 'w154') : '';
+      chip.innerHTML = `${poster ? `<img src="${esc(poster)}" alt="" loading="lazy" decoding="async" />` : ''}<div><strong>${esc(titleOf(a.show))}</strong><span>${esc(a.label)}</span></div>`;
+      chip.addEventListener('click', () => openDetail(a.show, 'tv'));
+      list.appendChild(chip);
+    }
+    const contRow = $('home-continue-row');
+    if (contRow && contRow.parentElement === container) contRow.after(wrap);
+    else container.prepend(wrap);
+  }
+
   // ==================== HOME ====================
   let homeLoaded = false;
   async function loadHome(force = false) {
     if (homeLoaded && !force) return;
     const rowsEl = $('home-rows');
-    rowsEl.innerHTML = '<p class="muted">Caricamento catalogo…</p>';
+    rowsEl.innerHTML = buildSkeletonHtml(3);
     try {
-      const [trending, topMovies, popularTv] = await Promise.all([
+      const [trending, topMovies, popularTv, nowPlaying, upcoming, onAir] = await Promise.all([
         Api.getTrending(),
         Api.getTopRatedMovies(),
-        Api.getPopularTv()
+        Api.getPopularTv(),
+        Api.getNowPlayingMovies().catch(() => ({ results: [] })),
+        Api.getUpcomingMovies().catch(() => ({ results: [] })),
+        Api.getOnTheAirTv().catch(() => ({ results: [] }))
       ]);
       const trendList = (trending.results || []).filter((x) => (x.media_type === 'movie' || x.media_type === 'tv') && (x.poster_path || x.backdrop_path));
       const heroItem = trendList.find((x) => x.backdrop_path) || trendList[0];
@@ -209,6 +346,30 @@
       rowsEl.innerHTML = '';
       const rCont = renderContinueRow();
       if (rCont) rowsEl.appendChild(rCont);
+
+      // Novità e prossime uscite row with badges: In sala / Nuovo episodio / Tra X giorni
+      const releases = [];
+      const seenRel = new Set();
+      for (const m of (upcoming.results || []).slice(0, 8)) {
+        const d = daysUntil(m.release_date);
+        if (!m.poster_path || seenRel.has('m_' + m.id)) continue;
+        seenRel.add('m_' + m.id);
+        const badge = d !== null && d > 0 ? `Tra ${d} giorni` : 'In sala';
+        releases.push(Object.assign({}, m, { media_type: 'movie', _releaseBadge: badge, _releaseClass: d !== null && d > 0 ? 'is-soon' : '' }));
+      }
+      for (const tv of (onAir.results || []).slice(0, 6)) {
+        if (!tv.poster_path || seenRel.has('t_' + tv.id)) continue;
+        seenRel.add('t_' + tv.id);
+        releases.push(Object.assign({}, tv, { media_type: 'tv', _releaseBadge: 'Nuovo episodio', _releaseClass: 'is-new-ep' }));
+      }
+      for (const m of (nowPlaying.results || []).slice(0, 6)) {
+        if (!m.poster_path || seenRel.has('m_' + m.id)) continue;
+        seenRel.add('m_' + m.id);
+        releases.push(Object.assign({}, m, { media_type: 'movie', _releaseBadge: 'In sala', _releaseClass: '' }));
+      }
+      const rRel = renderRow('Novità e prossime uscite', releases.slice(0, 16));
+      if (rRel) rowsEl.appendChild(rRel);
+
       const r1 = renderRow('Di tendenza questa settimana', trendList.slice(0, 16));
       if (r1) rowsEl.appendChild(r1);
 
@@ -228,16 +389,39 @@
       const r3 = renderRow('Serie TV popolari', (popularTv.results || []).slice(0, 16).map((x) => Object.assign({}, x, { media_type: 'tv' })));
       if (r3) rowsEl.appendChild(r3);
       homeLoaded = true;
+      renderEpisodeAlerts(rowsEl);
     } catch (err) {
       rowsEl.innerHTML = '<div class="empty"><h3>Impossibile caricare il catalogo</h3><p>Controlla la connessione o la chiave API TMDB in Impostazioni.</p></div>';
     }
   }
 
+  let heroLogoToken = 0;
   function renderHero(item) {
     const type = mediaTypeOf(item);
-    $('hero-backdrop').style.backgroundImage = item.backdrop_path ? `url("${Api.imgUrl(item.backdrop_path, 'w1280')}")` : 'none';
+    const isMobile = window.innerWidth <= 720;
+    const bgSize = isMobile ? 'w780' : 'w1280';
+    $('hero-backdrop').style.backgroundImage = item.backdrop_path ? `url("${Api.imgUrl(item.backdrop_path, bgSize)}")` : 'none';
     $('hero-eyebrow').textContent = type === 'tv' ? 'Serie TV in tendenza' : 'Film in tendenza';
-    $('hero-title').textContent = titleOf(item);
+
+    const titleEl = $('hero-title');
+    const logoEl = $('hero-logo');
+    titleEl.textContent = titleOf(item);
+    titleEl.classList.remove('hidden');
+    if (logoEl) {
+      logoEl.classList.add('hidden');
+      logoEl.removeAttribute('src');
+      const token = ++heroLogoToken;
+      Api.getLogoUrl(type, item.id).then((logoUrl) => {
+        if (token !== heroLogoToken || !logoUrl) return;
+        logoEl.onload = () => {
+          if (token !== heroLogoToken) return;
+          logoEl.classList.remove('hidden');
+          titleEl.classList.add('hidden');
+        };
+        logoEl.alt = titleOf(item);
+        logoEl.src = logoUrl;
+      }).catch(() => {});
+    }
     const meta = [yearOf(item), item.vote_average ? `★ ${Number(item.vote_average).toFixed(1)} TMDB` : '', `${St.computeMatch(item)}% match`].filter(Boolean);
     $('hero-meta').innerHTML = meta.map((m) => `<span class="pill">${esc(m)}</span>`).join('');
     $('hero-overview').textContent = item.overview || '';
@@ -500,15 +684,24 @@
     wrap.classList.remove('hidden');
   }
 
+  let sagasCacheAt = 0;
+  let sagasCacheKey = '';
   async function renderIncompleteSagas(allList) {
     const token = ++sagasToken;
     const wrap = $('watched-sagas-wrap');
     const listEl = $('watched-sagas-list');
-    const movies = allList.filter((x) => x.type === 'movie').sort((a, b) => (b.watchedAt || 0) - (a.watchedAt || 0)).slice(0, 20);
+    const movies = allList.filter((x) => x.type === 'movie').sort((a, b) => (b.watchedAt || 0) - (a.watchedAt || 0)).slice(0, 8);
     if (!movies.length) {
       wrap.classList.add('hidden');
       return;
     }
+    const key = movies.map((m) => m.id).join(',');
+    if (key === sagasCacheKey && Date.now() - sagasCacheAt < 10 * 60 * 1000 && listEl.children.length) {
+      wrap.classList.remove('hidden');
+      return;
+    }
+    sagasCacheKey = key;
+    sagasCacheAt = Date.now();
 
     const colIds = new Set();
     await Promise.all(movies.map(async (m) => {
@@ -1192,6 +1385,7 @@
       badge.textContent = 'Solo locale';
       badge.classList.remove('is-active');
     }
+    updateNavSyncDot();
   }
 
   function refreshAllViewsAfterSync() {
@@ -1442,8 +1636,95 @@
     $('btn-brand').addEventListener('click', () => switchView('home'));
     document.querySelectorAll('.nav-link').forEach((btn) => btn.addEventListener('click', () => switchView(btn.dataset.view)));
 
+    // Mobile Bottom Navigation Bar
+    $('bottom-nav')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('.bottom-nav-btn[data-bnav]');
+      if (!btn) return;
+      const target = btn.dataset.bnav;
+      if (target === 'recommend') openRecommend();
+      else switchView(target);
+    });
+
+    // Live instant search with debounce + AbortController
+    const searchInput = $('search-input');
+    const searchDD = $('search-dropdown');
+    let searchTimer = null;
+    let searchAbort = null;
+
+    const hideSearchDD = () => searchDD?.classList.add('hidden');
+
+    const runLiveSearch = async (q) => {
+      if (!searchDD) return;
+      if (searchAbort) searchAbort.abort();
+      if (q.length < 2) {
+        hideSearchDD();
+        return;
+      }
+      searchAbort = new AbortController();
+      searchDD.innerHTML = '<div class="search-dd-empty">Ricerca…</div>';
+      searchDD.classList.remove('hidden');
+      try {
+        const res = await Api.searchMulti(q, 1, searchAbort.signal);
+        const rows = (res.results || []).filter((x) => x.media_type === 'movie' || x.media_type === 'tv' || x.media_type === 'person').slice(0, 7);
+        if (!rows.length) {
+          searchDD.innerHTML = '<div class="search-dd-empty">Nessun risultato trovato.</div>';
+          return;
+        }
+        searchDD.innerHTML = '';
+        for (const r of rows) {
+          const isPerson = r.media_type === 'person';
+          const imgPath = isPerson ? r.profile_path : r.poster_path;
+          const thumb = imgPath ? Api.imgUrl(imgPath, isPerson ? 'w185' : 'w154') : '';
+          const typeLabel = isPerson ? 'Persona' : (r.media_type === 'tv' ? 'Serie TV' : 'Film');
+          const sub = [typeLabel, isPerson ? '' : yearOf(r), !isPerson && r.vote_average ? `★ ${Number(r.vote_average).toFixed(1)}` : ''].filter(Boolean).join(' · ');
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'search-dd-item';
+          btn.innerHTML =
+            `${thumb ? `<img class="search-dd-thumb ${isPerson ? 'is-round' : ''}" src="${esc(thumb)}" alt="" decoding="async" />` : `<div class="search-dd-thumb ${isPerson ? 'is-round' : ''}"></div>`}` +
+            `<div class="search-dd-info"><span class="search-dd-title">${esc(titleOf(r))}</span><span class="search-dd-sub">${esc(sub)}</span></div>`;
+          btn.addEventListener('click', () => {
+            hideSearchDD();
+            if (isPerson) openPerson(r.id, r);
+            else openDetail(r, r.media_type);
+          });
+          searchDD.appendChild(btn);
+        }
+        const allBtn = document.createElement('button');
+        allBtn.type = 'button';
+        allBtn.className = 'search-dd-all';
+        allBtn.textContent = `Vedi tutti i risultati per "${q}" →`;
+        allBtn.addEventListener('click', () => {
+          hideSearchDD();
+          exploreState.query = q;
+          switchView('explore');
+          runExplore(1);
+        });
+        searchDD.appendChild(allBtn);
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+        searchDD.innerHTML = '<div class="search-dd-empty">Errore di ricerca.</div>';
+      }
+    };
+
+    searchInput?.addEventListener('input', (e) => {
+      clearTimeout(searchTimer);
+      const q = e.target.value.trim();
+      if (q.length < 2) { hideSearchDD(); return; }
+      searchTimer = setTimeout(() => runLiveSearch(q), 220);
+    });
+    searchInput?.addEventListener('focus', () => {
+      if (searchInput.value.trim().length >= 2 && searchDD?.children.length) {
+        searchDD.classList.remove('hidden');
+      }
+    });
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('#search-form')) hideSearchDD();
+    });
+
     $('search-form').addEventListener('submit', (e) => {
       e.preventDefault();
+      hideSearchDD();
       exploreState.query = $('search-input').value.trim();
       switchView('explore');
       runExplore(1);

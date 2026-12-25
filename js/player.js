@@ -433,13 +433,10 @@
       this.lastStreamUrl = url;
       const shouldAutoOpenTab = server === 'vixsrc';
       if (shouldAutoOpenTab) {
+        this.persistProgress();
         global.open(url, '_blank', 'noopener,noreferrer');
-        if (this.iframe) this.iframe.src = 'about:blank';
-        this.showLoader('VixSrc (ITA) aperto in una nuova scheda per evitare il blocco embed.', true);
-        clearTimeout(this.loaderHintTimer);
-        this.btnNextSource?.classList.remove('hidden');
-        this.btnLoaderExternal?.classList.remove('hidden');
-        showToast('VixSrc (ITA) aperto in una nuova scheda');
+        showToast(`${media.title}: aperto su VixSrc (ITA)`);
+        this.close();
         return;
       }
       if (this.iframe) {
@@ -581,6 +578,26 @@
       this.updateSubtitleMeta();
       this.updateQuickButtons();
       this.updateTimeBadge();
+
+      // If VixSrc is chosen (default or via Auto index 0), open directly in a new tab
+      // without ever showing the black player overlay or starting the idle tracker.
+      const effectiveServer = this.currentServer === 'auto'
+        ? AUTO_SERVERS[this.autoIndex % AUTO_SERVERS.length]
+        : this.currentServer;
+      if (effectiveServer === 'vixsrc') {
+        let directUrl = this.buildServerUrl('vixsrc', this.currentMedia, this.targetResumeTime);
+        if (this.targetResumeTime > 10 && !directUrl.includes('startAt=')) {
+          directUrl += (directUrl.includes('?') ? '&' : '?') + `startAt=${Math.floor(this.targetResumeTime)}`;
+        }
+        this.lastStreamUrl = directUrl;
+        this.persistProgress();
+        this.overlay.classList.add('hidden');
+        document.body.classList.remove('player-open');
+        global.open(directUrl, '_blank', 'noopener,noreferrer');
+        showToast(`${this.currentMedia.title}: aperto su VixSrc (ITA)`);
+        this.onCloseCallback?.();
+        return;
+      }
 
       this.overlay.classList.remove('hidden');
       document.body.classList.add('player-open');

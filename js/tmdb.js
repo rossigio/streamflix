@@ -4,6 +4,9 @@
   const DEFAULT_API_KEY = 'adc5047f27e588c9347087931a696cf4';
   const BASE = 'https://api.themoviedb.org/3';
   const IMG = 'https://image.tmdb.org/t/p';
+  const CACHE_PREFIX = 'sf_tmdb_c2_';
+  const DEFAULT_TTL = 6 * 60 * 60 * 1000;   // 6 ore
+  const LONG_TTL = 24 * 60 * 60 * 1000;     // 24 ore
   const mem = new Map();
 
   const GENRE_NAMES = {
@@ -21,41 +24,128 @@
     return (global.SFStorage && global.SFStorage.getApiKey()) || DEFAULT_API_KEY;
   }
 
-  function imgUrl(path, size = 'w500') {
+  function imgUrl(path, size = 'w342') {
     if (!path) return '';
     return `${IMG}/${size}${path.startsWith('/') ? path : '/' + path}`;
   }
 
-  async function request(endpoint, params = {}) {
+  function cacheKeyFor(endpoint, params) {
+    const qs = new URLSearchParams(Object.assign({ language: 'it-IT' }, params));
+    qs.delete('api_key');
+    return CACHE_PREFIX + endpoint + '?' + qs.toString();
+  }
+
+  function readStorageCache(key, ttl) {
+    try {
+      const raw = localStorage.getItem(key);
+      if (!raw) return null;
+      const entry = JSON.parse(raw);
+      if (!entry || !entry.t || Date.now() - entry.t > ttl) {
+        localStorage.removeItem(key);
+        return null;
+      }
+      return entry.d;
+    } catch {
+      return null;
+    }
+  }
+
+  function writeStorageCache(key, data) {
+    try {
+      localStorage.setItem(key, JSON.stringify({ t: Date.now(), d: data }));
+    } catch {
+      // Quota full: prune oldest TMDB cache entries
+      try {
+        const keys = [];
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (k && k.startsWith(CACHE_PREFIX)) keys.push(k);
+        }
+        keys.slice(0, Math.ceil(keys.length / 2)).forEach((k) => localStorage.removeItem(k));
+        localStorage.setItem(key, JSON.stringify({ t: Date.now(), d: data }));
+      } catch {}
+    }
+  }
+
+  function clearCache() {
+    mem.clear();
+    try {
+      const keys = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.startsWith(CACHE_PREFIX)) keys.push(k);
+      }
+      keys.forEach((k) => localStorage.removeItem(k));
+    } catch {}
+  }
+
+  async function request(endpoint, params = {}, opts = {}) {
+    const ttl = typeof opts === 'number' ? opts : (opts.ttl || DEFAULT_TTL);
+    const signal = opts && typeof opts === 'object' ? opts.signal : undefined;
+    const useCache = !signal;
+
     const qs = new URLSearchParams(Object.assign({ api_key: apiKey(), language: 'it-IT' }, params));
     const url = `${BASE}${endpoint}?${qs.toString()}`;
-    if (mem.has(url)) return mem.get(url);
-    const p = fetch(url).then((r) => {
+    const cKey = cacheKeyFor(endpoint, params);
+
+    if (useCache) {
+      if (mem.has(url)) return mem.get(url);
+      const disk = readStorageCache(cKey, ttl);
+      if (disk !== null) {
+        const resolved = Promise.resolve(disk);
+        mem.set(url, resolved);
+        return disk;
+      }
+    }
+
+    const p = fetch(url, signal ? { signal } : undefined).then((r) => {
       if (!r.ok) throw new Error(`TMDB HTTP ${r.status}`);
       return r.json();
+    }).then((data) => {
+      if (useCache) writeStorageCache(cKey, data);
+      return data;
     });
-    mem.set(url, p);
-    p.catch(() => mem.delete(url));
+
+    if (useCache) {
+      mem.set(url, p);
+      p.catch(() => mem.delete(url));
+    }
     return p;
   }
 
   async function getDetails(type, id) {
     const append = type === 'tv' ? 'credits,aggregate_credits,similar,recommendations' : 'credits,similar,recommendations';
-    const data = await request(`/${type}/${id}`, { append_to_response: append });
+    const data = await request(`/${type}/${id}`, { append_to_response: append }, LONG_TTL);
     if (data && !String(data.overview || '').trim()) {
       try {
-        const en = await request(`/${type}/${id}`, { language: 'en-US' });
+        const en = await request(`/${type}/${id}`, { language: 'en-US' }, LONG_TTL);
         if (en && String(en.overview || '').trim()) data.overview = en.overview;
       } catch {}
     }
     return data;
   }
 
+  async function getLogoUrl(type, id) {
+    try {
+      const data = await request(`/${type}/${id}/images`, { include_image_language: 'it,en,null' }, LONG_TTL);
+      const logos = Array.isArray(data?.logos) ? data.logos : [];
+      if (!logos.length) return '';
+      const pick =
+        logos.find((l) => l.iso_639_1 === 'it') ||
+        logos.find((l) => l.iso_639_1 === 'en') ||
+        logos.find((l) => !l.iso_639_1) ||
+        logos[0];
+      return pick && pick.file_path ? imgUrl(pick.file_path, 'w500') : '';
+    } catch {
+      return '';
+    }
+  }
+
   async function getPerson(id) {
-    const data = await request(`/person/${id}`, { append_to_response: 'combined_credits' });
+    const data = await request(`/person/${id}`, { append_to_response: 'combined_credits' }, LONG_TTL);
     if (data && !String(data.biography || '').trim()) {
       try {
-        const en = await request(`/person/${id}`, { language: 'en-US' });
+        const en = await request(`/person/${id}`, { language: 'en-US' }, LONG_TTL);
         if (en && String(en.biography || '').trim()) {
           data.biography = en.biography;
           data._bioEn = true;
@@ -69,16 +159,21 @@
     GENRE_NAMES,
     imgUrl,
     request,
-    clearCache: () => mem.clear(),
-    getTrending: () => request('/trending/all/week', { page: 1 }),
-    getTopRatedMovies: () => request('/movie/top_rated', { page: 1 }),
-    getPopularTv: () => request('/tv/popular', { page: 1 }),
-    getRecommendations: (type, id) => request(`/${type}/${id}/recommendations`, { page: 1 }),
-    getCollection: (id) => request(`/collection/${id}`),
-    getSeason: (tvId, season) => request(`/tv/${tvId}/season/${season}`),
+    clearCache,
+    getTrending: () => request('/trending/all/week', { page: 1 }, DEFAULT_TTL),
+    getTopRatedMovies: () => request('/movie/top_rated', { page: 1 }, LONG_TTL),
+    getPopularTv: () => request('/tv/popular', { page: 1 }, DEFAULT_TTL),
+    getNowPlayingMovies: () => request('/movie/now_playing', { page: 1, region: 'IT' }, DEFAULT_TTL),
+    getUpcomingMovies: () => request('/movie/upcoming', { page: 1, region: 'IT' }, DEFAULT_TTL),
+    getOnTheAirTv: () => request('/tv/on_the_air', { page: 1 }, DEFAULT_TTL),
+    getRecommendations: (type, id) => request(`/${type}/${id}/recommendations`, { page: 1 }, LONG_TTL),
+    getCollection: (id) => request(`/collection/${id}`, {}, LONG_TTL),
+    getSeason: (tvId, season) => request(`/tv/${tvId}/season/${season}`, {}, DEFAULT_TTL),
+    getLogoUrl,
     getDetails,
     getPerson,
-    searchMulti: (query, page = 1) => request('/search/multi', { query, page, include_adult: 'false' }),
-    discover: (type, params = {}) => request(`/discover/${type}`, params)
+    searchMulti: (query, page = 1, signal = undefined) =>
+      request('/search/multi', { query, page, include_adult: 'false' }, { ttl: DEFAULT_TTL, signal }),
+    discover: (type, params = {}) => request(`/discover/${type}`, params, DEFAULT_TTL)
   };
 })(window);
