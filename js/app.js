@@ -573,25 +573,19 @@
     const sortBy = $('watched-sort').value;
     const allList = St.getWatched();
     let list = allList.slice();
-    const avgRating = allList.map((x) => St.getRating(x.id, x.type)).filter((v) => v > 0);
-    const avgText = avgRating.length ? (avgRating.reduce((a, b) => a + b, 0) / avgRating.length).toFixed(1) + '/10' : '—';
-    $('watched-stats').innerHTML =
-      `<span class="pill pill-green">${allList.length} titoli visti</span>` +
-      `<span class="pill pill-gold">Media tuoi voti: ${avgText}</span>`;
+    $('watched-stats').innerHTML = `<span class="pill pill-green">${allList.length} titoli visti</span>`;
 
-    renderWatchedDNA(allList);
     renderIncompleteSagas(allList);
 
     if (typeFilter !== 'all') list = list.filter((x) => x.type === typeFilter);
-    if (sortBy === 'rating') list.sort((a, b) => St.getRating(b.id, b.type) - St.getRating(a.id, a.type) || (b.watchedAt || 0) - (a.watchedAt || 0));
-    else if (sortBy === 'tmdb') list.sort((a, b) => (Number(b.vote_average) || 0) - (Number(a.vote_average) || 0));
+    if (sortBy === 'tmdb') list.sort((a, b) => (Number(b.vote_average) || 0) - (Number(a.vote_average) || 0));
     else if (sortBy === 'year') list.sort((a, b) => String(b.release_date || '').localeCompare(String(a.release_date || '')));
     else list.sort((a, b) => (b.watchedAt || 0) - (a.watchedAt || 0));
 
     const grid = $('watched-grid');
     grid.innerHTML = '';
     if (!list.length) {
-      grid.innerHTML = '<div class="empty"><h3>Ancora nessun titolo visto</h3><p>Apri un film o una serie TV e clicca "Segna come visto" o dai un voto personale.</p></div>';
+      grid.innerHTML = '<div class="empty"><h3>Ancora nessun titolo visto</h3><p>Apri un film o una serie TV e clicca "Segna come visto".</p></div>';
       return;
     }
     for (const it of list) grid.appendChild(createMediaCard(it, { type: it.type }));
@@ -666,7 +660,7 @@
         ? (type === 'tv' ? `▶ Riprendi S${savedCw.season || 1}:E${savedCw.episode || 1}` : `▶ Riprendi (${formatClock(savedCw.currentTime)})`)
         : '▶ Riproduci';
       actions.appendChild(mkBtn(playLabel, 'btn-red', () => {
-        closeDetail();
+        if (window.SFPlayer?.currentServer !== 'vixsrc') closeDetail();
         window.SFPlayer?.play(itemData, {
           type,
           season: savedCw?.season || 1,
@@ -702,32 +696,6 @@
         St.setFeedback(itemData, type, fb === 'dislike' ? null : 'dislike');
         renderActionsAndRating(itemData);
       }));
-
-      // Rating 1..10
-      const starsWrap = $('detail-rating-stars');
-      starsWrap.innerHTML = '';
-      const currentRating = St.getRating(id, type);
-      for (let i = 1; i <= 10; i++) {
-        const s = document.createElement('button');
-        s.type = 'button';
-        s.className = `star-btn ${currentRating >= i ? 'active' : ''}`;
-        s.textContent = String(i);
-        s.addEventListener('click', () => {
-          St.setRating(itemData, type, i);
-          updateNavCounts();
-          toast(`Voto salvato: ${i}/10`);
-          renderActionsAndRating(itemData);
-          if (activeView === 'watched') renderWatched();
-        });
-        starsWrap.appendChild(s);
-      }
-      $('detail-rating-clear').classList.toggle('hidden', !currentRating);
-      $('detail-rating-clear').onclick = () => {
-        St.setRating(itemData, type, 0);
-        toast('Voto rimosso');
-        renderActionsAndRating(itemData);
-      };
-      $('detail-rating-display').textContent = currentRating ? `Tuo voto: ${currentRating}/10` : 'Non ancora votato';
     };
 
     renderActionsAndRating(seedItem);
@@ -832,7 +800,7 @@
                 <button type="button" class="btn btn-red btn-sm">▶ Guarda</button>
               `;
               row.addEventListener('click', () => {
-                closeDetail();
+                if (window.SFPlayer?.currentServer !== 'vixsrc') closeDetail();
                 window.SFPlayer?.play(data, {
                   type: 'tv',
                   season: sNum,
@@ -931,7 +899,7 @@
   function closeDetail() {
     detailToken++;
     $('modal-detail').classList.add('hidden');
-    if ($('modal-person').classList.contains('hidden') && $('modal-settings').classList.contains('hidden')) {
+    if ($('modal-person').classList.contains('hidden') && $('modal-settings').classList.contains('hidden') && $('modal-recommend')?.classList.contains('hidden')) {
       document.body.classList.remove('modal-open');
     }
   }
@@ -1201,7 +1169,7 @@
   function closePerson() {
     personState.token++;
     $('modal-person').classList.add('hidden');
-    if ($('modal-detail').classList.contains('hidden') && $('modal-settings').classList.contains('hidden')) {
+    if ($('modal-detail').classList.contains('hidden') && $('modal-settings').classList.contains('hidden') && $('modal-recommend')?.classList.contains('hidden')) {
       document.body.classList.remove('modal-open');
     }
   }
@@ -1234,6 +1202,208 @@
     if (activeView === 'followed') renderFollowed();
   }
 
+  // ==================== CONSIGLIA FILM ====================
+  const recommendState = { mood: 'per_te', type: 'movie', pool: [], seed: 0, token: 0 };
+
+  const RECOMMEND_MOODS = {
+    per_te: { label: 'In base ai tuoi gusti' },
+    sorprendimi: { label: 'Scelta a sorpresa' },
+    adrenalina: { label: 'Adrenalina pura', movieGenres: '28|53|12', tvGenres: '10759|80' },
+    leggero: { label: 'Leggero e divertente', movieGenres: '35|10749|16', tvGenres: '35|16' },
+    mindbending: { label: 'Mind-bending', movieGenres: '878|9648|53', tvGenres: '10765|9648' },
+    brivido: { label: 'Brivido e tensione', movieGenres: '27|53|9648', tvGenres: '9648|80' },
+    capolavori: { label: 'Capolavori valutati bene', sort: 'vote_average.desc', minVotes: 1500, minRating: 7.8 },
+    breve: { label: 'Durata sotto i 100 min', maxRuntime: 100 }
+  };
+
+  function openRecommend() {
+    const overlay = $('modal-recommend');
+    if (!overlay) return;
+    overlay.classList.remove('hidden');
+    document.body.classList.add('modal-open');
+    recommendState.seed++;
+    loadRecommendations(true);
+  }
+
+  function closeRecommend() {
+    const overlay = $('modal-recommend');
+    if (!overlay) return;
+    overlay.classList.add('hidden');
+    recommendState.token++;
+    if ($('modal-detail').classList.contains('hidden') && $('modal-person').classList.contains('hidden') && $('modal-settings').classList.contains('hidden')) {
+      document.body.classList.remove('modal-open');
+    }
+  }
+
+  async function fetchRecommendPool(moodKey, typePref) {
+    const cfg = RECOMMEND_MOODS[moodKey] || RECOMMEND_MOODS.per_te;
+    const types = typePref === 'all' ? ['movie', 'tv'] : [typePref];
+    const items = [];
+    const seen = new Set();
+
+    const push = (raw, t, reason) => {
+      if (!raw || !raw.id) return;
+      const k = `${t}_${raw.id}`;
+      if (seen.has(k)) return;
+      if (St.isWatched(raw.id, t)) return;
+      if (St.getFeedback(raw.id, t) === 'dislike') return;
+      if (!raw.backdrop_path && !raw.poster_path) return;
+      seen.add(k);
+      items.push(Object.assign({}, raw, {
+        media_type: t,
+        type: t,
+        _recReason: reason || cfg.label
+      }));
+    };
+
+    const tasks = [];
+
+    if (moodKey === 'per_te' || moodKey === 'sorprendimi') {
+      const seeds = St.getWatched()
+        .filter((w) => types.includes(w.type))
+        .sort((a, b) => {
+          const ra = St.getRating(a.id, a.type) || (St.getFeedback(a.id, a.type) === 'like' ? 9 : 6);
+          const rb = St.getRating(b.id, b.type) || (St.getFeedback(b.id, b.type) === 'like' ? 9 : 6);
+          return rb - ra || (b.watchedAt || 0) - (a.watchedAt || 0);
+        })
+        .slice(0, 3);
+
+      for (const s of seeds) {
+        tasks.push(
+          Api.getRecommendations(s.type, s.id)
+            .then((r) => (r.results || []).forEach((x) => push(x, s.type, `Simile a "${titleOf(s)}"`)))
+            .catch(() => {})
+        );
+      }
+    }
+
+    for (const t of types) {
+      const page = 1 + (recommendState.seed % 3);
+      const params = {
+        sort_by: cfg.sort || 'popularity.desc',
+        'vote_count.gte': cfg.minVotes || 150,
+        page
+      };
+      if (cfg.minRating) params['vote_average.gte'] = cfg.minRating;
+      const g = t === 'tv' ? cfg.tvGenres : cfg.movieGenres;
+      if (g) params.with_genres = g;
+      if (t === 'movie' && cfg.maxRuntime) params['with_runtime.lte'] = cfg.maxRuntime;
+
+      tasks.push(
+        Api.discover(t, params)
+          .then((r) => (r.results || []).forEach((x) => push(x, t, cfg.label)))
+          .catch(() => {})
+      );
+    }
+
+    if (moodKey === 'per_te' || moodKey === 'sorprendimi') {
+      tasks.push(
+        Api.getTrending()
+          .then((r) => (r.results || []).forEach((x) => {
+            const mt = x.media_type === 'tv' ? 'tv' : (x.media_type === 'movie' ? 'movie' : null);
+            if (mt && types.includes(mt)) push(x, mt, 'Molto popolare questa settimana');
+          }))
+          .catch(() => {})
+      );
+    }
+
+    await Promise.all(tasks);
+
+    return items
+      .map((it) => {
+        const match = St.computeMatch(it);
+        const jitter = Math.random() * (moodKey === 'sorprendimi' ? 28 : 14);
+        return Object.assign(it, { _match: match, _score: match + jitter });
+      })
+      .sort((a, b) => b._score - a._score);
+  }
+
+  function renderRecommendCards(picks) {
+    const box = $('recommend-results');
+    const status = $('recommend-status');
+    if (!box) return;
+    if (!picks.length) {
+      box.innerHTML = '<div class="empty"><h3>Nessun titolo trovato</h3><p>Prova un altro mood o premi "Cambia scelte".</p></div>';
+      if (status) status.textContent = '';
+      return;
+    }
+    box.innerHTML = '';
+    for (const item of picks) {
+      const t = item.type || 'movie';
+      const img = Api.imgUrl(item.backdrop_path || item.poster_path, 'w500');
+      const year = yearOf(item);
+      const vote = Number(item.vote_average) ? `★ ${Number(item.vote_average).toFixed(1)}` : '';
+      const inList = St.isInWatchlist(item.id, t);
+      const card = document.createElement('article');
+      card.className = 'recommend-card';
+      card.innerHTML = `
+        <div class="recommend-poster">
+          ${img ? `<img src="${esc(img)}" alt="${esc(titleOf(item))}" loading="lazy" />` : '<div class="card-noposter"></div>'}
+          <span class="recommend-match-badge">${item._match}% match</span>
+          ${vote ? `<span class="recommend-vote-badge">${esc(vote)}</span>` : ''}
+        </div>
+        <div class="recommend-body">
+          <div class="recommend-title">${esc(titleOf(item))}</div>
+          <div class="recommend-meta">${t === 'tv' ? 'Serie TV' : 'Film'}${year ? ` · ${esc(year)}` : ''}</div>
+          <div class="recommend-reason">${esc(item._recReason || '')}</div>
+          <p class="recommend-overview">${esc(item.overview || 'Trama disponibile nella scheda dettagli.')}</p>
+          <div class="recommend-actions">
+            <button type="button" class="btn btn-red btn-sm" data-rec-play>▶ Guarda</button>
+            <button type="button" class="btn ${inList ? 'btn-active' : 'btn-ghost'} btn-sm" data-rec-list>${inList ? '✓ In lista' : '+ Da vedere'}</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-rec-info>Info</button>
+          </div>
+        </div>
+      `;
+      card.querySelector('.recommend-poster').addEventListener('click', () => { closeRecommend(); openDetail(item, t); });
+      card.querySelector('[data-rec-info]').addEventListener('click', () => { closeRecommend(); openDetail(item, t); });
+      card.querySelector('[data-rec-play]').addEventListener('click', () => {
+        if (window.SFPlayer?.currentServer !== 'vixsrc') closeRecommend();
+        window.SFPlayer?.play(item, { type: t });
+      });
+      const listBtn = card.querySelector('[data-rec-list]');
+      listBtn.addEventListener('click', () => {
+        const added = St.toggleWatchlist(item, t);
+        listBtn.className = `btn ${added ? 'btn-active' : 'btn-ghost'} btn-sm`;
+        listBtn.textContent = added ? '✓ In lista' : '+ Da vedere';
+        updateNavCounts();
+        toast(added ? 'Aggiunto a Da vedere' : 'Rimosso da Da vedere');
+        if (activeView === 'watchlist') renderWatchlist();
+      });
+      box.appendChild(card);
+    }
+    if (status) status.textContent = `${picks.length} consigli su ${recommendState.pool.length} trovati`;
+  }
+
+  async function loadRecommendations(refetch = true) {
+    const token = ++recommendState.token;
+    const box = $('recommend-results');
+    const status = $('recommend-status');
+    document.querySelectorAll('#recommend-moods .recommend-mood').forEach((b) => {
+      b.classList.toggle('active', b.dataset.mood === recommendState.mood);
+    });
+
+    if (refetch || !recommendState.pool.length) {
+      if (box) box.innerHTML = '<p class="muted">Cerco i migliori titoli non ancora visti…</p>';
+      if (status) status.textContent = '';
+      try {
+        const pool = await fetchRecommendPool(recommendState.mood, recommendState.type);
+        if (token !== recommendState.token) return;
+        recommendState.pool = pool;
+      } catch {
+        if (token !== recommendState.token) return;
+        if (box) box.innerHTML = '<div class="empty"><h3>Errore nel caricamento</h3><p>Controlla la connessione e riprova.</p></div>';
+        return;
+      }
+    }
+
+    const start = ((recommendState.seed - 1) * 6) % Math.max(1, recommendState.pool.length);
+    const picks = [];
+    for (let i = 0; i < Math.min(6, recommendState.pool.length); i++) {
+      picks.push(recommendState.pool[(start + i) % recommendState.pool.length]);
+    }
+    renderRecommendCards(picks);
+  }
+
   // ==================== SETTINGS / BACKUP ====================
   function openSettings() {
     $('setting-api-key').value = St.getApiKey();
@@ -1249,7 +1419,7 @@
       });
     }
     $('modal-settings').classList.add('hidden');
-    if ($('modal-detail').classList.contains('hidden') && $('modal-person').classList.contains('hidden')) {
+    if ($('modal-detail').classList.contains('hidden') && $('modal-person').classList.contains('hidden') && $('modal-recommend')?.classList.contains('hidden')) {
       document.body.classList.remove('modal-open');
     }
   }
@@ -1291,6 +1461,27 @@
     $('btn-open-settings').addEventListener('click', openSettings);
     $('btn-close-settings').addEventListener('click', closeSettings);
     $('modal-settings').addEventListener('click', (e) => { if (e.target === $('modal-settings')) closeSettings(); });
+
+    // Recommend modal controls
+    $('btn-open-recommend')?.addEventListener('click', openRecommend);
+    $('btn-close-recommend')?.addEventListener('click', closeRecommend);
+    $('modal-recommend')?.addEventListener('click', (e) => { if (e.target === $('modal-recommend')) closeRecommend(); });
+    $('recommend-moods')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('.recommend-mood[data-mood]');
+      if (!btn) return;
+      recommendState.mood = btn.dataset.mood;
+      recommendState.seed = 1;
+      loadRecommendations(true);
+    });
+    $('recommend-type')?.addEventListener('change', (e) => {
+      recommendState.type = e.target.value;
+      recommendState.seed = 1;
+      loadRecommendations(true);
+    });
+    $('btn-recommend-shuffle')?.addEventListener('click', () => {
+      recommendState.seed++;
+      loadRecommendations(false);
+    });
 
     // Person modal controls
     $('person-follow-btn').addEventListener('click', () => {
@@ -1434,6 +1625,7 @@
       if (e.key !== 'Escape') return;
       if (!$('modal-person').classList.contains('hidden')) closePerson();
       else if (!$('modal-detail').classList.contains('hidden')) closeDetail();
+      else if ($('modal-recommend') && !$('modal-recommend').classList.contains('hidden')) closeRecommend();
       else if (!$('modal-settings').classList.contains('hidden')) closeSettings();
     });
   }
