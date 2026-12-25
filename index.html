@@ -27,6 +27,7 @@
     </div>
 
     <div class="nav-right">
+      <button type="button" class="btn btn-recommend" id="btn-open-recommend" title="Consiglia film o serie TV per stasera">🎲 Consiglia film</button>
       <form class="search-form" id="search-form" role="search">
         <input type="search" id="search-input" placeholder="Cerca film, serie, attori, registi..." autocomplete="off" />
         <button type="submit" aria-label="Cerca">Cerca</button>
@@ -314,6 +315,44 @@
 
         <div id="person-filmo-grid" class="cards-grid cards-grid-compact"></div>
         <div class="load-more-wrap" id="person-more-wrap"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CONSIGLIA FILM MODAL -->
+  <div id="modal-recommend" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-label="Consiglia film">
+    <div class="modal-box modal-recommend-box">
+      <button type="button" class="modal-close" id="btn-close-recommend" aria-label="Chiudi">&times;</button>
+      <div class="recommend-inner">
+        <div class="recommend-head">
+          <h2>Consiglia film</h2>
+          <p class="muted">Scegli un mood: selezioniamo titoli non ancora visti in base ai tuoi voti, like e lista.</p>
+        </div>
+
+        <div class="recommend-controls">
+          <div class="recommend-moods" id="recommend-moods" role="tablist" aria-label="Mood">
+            <button type="button" class="recommend-mood active" data-mood="per_te">Per i tuoi gusti</button>
+            <button type="button" class="recommend-mood" data-mood="sorprendimi">Sorprendimi</button>
+            <button type="button" class="recommend-mood" data-mood="adrenalina">Adrenalina</button>
+            <button type="button" class="recommend-mood" data-mood="leggero">Leggero</button>
+            <button type="button" class="recommend-mood" data-mood="mindbending">Mind-bending</button>
+            <button type="button" class="recommend-mood" data-mood="brivido">Brivido</button>
+            <button type="button" class="recommend-mood" data-mood="capolavori">Capolavori</button>
+            <button type="button" class="recommend-mood" data-mood="breve">Sotto i 100 min</button>
+          </div>
+          <select id="recommend-type" class="select" aria-label="Tipo di contenuto">
+            <option value="movie">Solo Film</option>
+            <option value="tv">Solo Serie TV</option>
+            <option value="all">Film e Serie TV</option>
+          </select>
+        </div>
+
+        <div id="recommend-results" class="recommend-results"></div>
+
+        <div class="recommend-footer">
+          <button type="button" id="btn-recommend-shuffle" class="btn btn-white btn-sm">↻ Cambia scelte</button>
+          <span id="recommend-status" class="muted small"></span>
+        </div>
       </div>
     </div>
   </div>

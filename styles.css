@@ -687,6 +687,143 @@ button { cursor: pointer; }
 .settings-inner h2 { margin: 0; }
 .settings-group { display: flex; flex-direction: column; gap: 8px; }
 .settings-group label { font-size: 13px; font-weight: 700; }
+
+/* ==================== CONSIGLIA FILM MODAL ==================== */
+.btn-recommend {
+  background: linear-gradient(135deg, #e50914 0%, #b20710 100%);
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  padding: 7px 13px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform 0.15s ease, filter 0.15s ease;
+}
+.btn-recommend:hover { filter: brightness(1.12); transform: translateY(-1px); }
+
+.modal-recommend-box { max-width: 920px; margin-top: 24px; }
+.recommend-inner { padding: 26px; display: flex; flex-direction: column; gap: 18px; }
+.recommend-head h2 { margin: 0 0 4px; font-size: 24px; font-weight: 900; }
+.recommend-head p { margin: 0; font-size: 13.5px; }
+
+.recommend-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.recommend-moods {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.recommend-mood {
+  padding: 7px 13px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 700;
+  background: var(--elevated);
+  border: 1px solid var(--border);
+  color: var(--text);
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.recommend-mood:hover { border-color: rgba(255, 255, 255, 0.45); }
+.recommend-mood.active {
+  background: #e50914;
+  border-color: #e50914;
+  color: #fff;
+}
+
+.recommend-results {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(255px, 1fr));
+  gap: 14px;
+  min-height: 180px;
+}
+.recommend-card {
+  display: flex;
+  flex-direction: column;
+  background: var(--elevated);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+  transition: transform 0.15s ease, border-color 0.15s ease;
+}
+.recommend-card:hover { transform: translateY(-2px); border-color: rgba(255, 255, 255, 0.35); }
+.recommend-poster {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  background: #1c1c22;
+  overflow: hidden;
+  cursor: pointer;
+}
+.recommend-poster img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.recommend-match-badge {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  background: rgba(16, 16, 20, 0.86);
+  color: #46d369;
+  border: 1px solid rgba(70, 211, 105, 0.45);
+  font-size: 11px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+.recommend-vote-badge {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  background: rgba(16, 16, 20, 0.86);
+  color: var(--gold);
+  font-size: 11px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+.recommend-body {
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
+}
+.recommend-title { font-size: 14.5px; font-weight: 800; line-height: 1.25; }
+.recommend-meta { font-size: 11.5px; color: var(--muted); }
+.recommend-reason { font-size: 11.5px; color: #75d990; font-weight: 600; }
+.recommend-overview {
+  font-size: 12px;
+  color: #c8c8d2;
+  line-height: 1.4;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  margin: 0;
+}
+.recommend-actions {
+  margin-top: auto;
+  padding-top: 6px;
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.recommend-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+@media (max-width: 720px) {
+  .recommend-inner { padding: 18px; }
+  .recommend-results { grid-template-columns: 1fr; }
+  .btn-recommend { padding: 6px 10px; font-size: 12px; }
+}
 .sync-group {
   margin-top: 10px;
   padding-top: 14px;
