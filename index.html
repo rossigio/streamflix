@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://api.themoviedb.org" crossorigin />
   <link rel="preconnect" href="https://image.tmdb.org" crossorigin />
   <link rel="manifest" href="manifest.json" />
-  <link rel="stylesheet" href="styles.css?v=8" />
+  <link rel="stylesheet" href="styles.css?v=9" />
 </head>
 <body>
   <header class="navbar" id="navbar">
@@ -447,6 +447,36 @@
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
+  <!-- MINI BARRA SESSIONE ESTERNA (VixSrc in nuova scheda) -->
+  <div id="sf-mini-bar" class="sf-mini-bar hidden" role="region" aria-label="Riproduzione in corso">
+    <div class="sf-mini-bar-progress"><div id="sf-mini-bar-fill" class="sf-mini-bar-fill"></div></div>
+    <div class="sf-mini-bar-content">
+      <div class="sf-mini-bar-info">
+        <span class="sf-mini-dot" aria-hidden="true"></span>
+        <strong id="sf-mini-title">Titolo</strong>
+        <span id="sf-mini-time" class="sf-mini-time">00:00</span>
+      </div>
+      <div class="sf-mini-bar-actions">
+        <button type="button" id="sf-mini-pause" class="sf-mini-btn" title="Pausa / Riprendi timer">⏸</button>
+        <button type="button" id="sf-mini-edit" class="sf-mini-btn" title="Imposta minuto esatto (slider)">⏱</button>
+        <button type="button" id="sf-mini-done" class="sf-mini-btn sf-mini-btn-green" title="Segna come visto">✓</button>
+        <button type="button" id="sf-mini-open" class="sf-mini-btn" title="Riapri stream in nuova scheda">↗</button>
+        <button type="button" id="sf-mini-close" class="sf-mini-btn" title="Chiudi e salva minuto">&times;</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SMART RETURN PROMPT (quando torni da VixSrc) -->
+  <div id="sf-return-prompt" class="sf-return-prompt hidden" role="dialog" aria-label="Conferma minuto">
+    <p id="sf-return-text" class="sf-return-text"></p>
+    <div class="sf-return-actions">
+      <button type="button" id="sf-return-keep" class="btn btn-white btn-sm">Conferma</button>
+      <button type="button" id="sf-return-edit" class="btn btn-ghost btn-sm">⏱ Cambia minuto</button>
+      <button type="button" id="sf-return-done" class="btn btn-active btn-sm">✓ Finito</button>
+      <button type="button" id="sf-return-close" class="btn btn-ghost btn-sm">&times;</button>
+    </div>
+  </div>
+
   <!-- STREAMING PLAYER OVERLAY -->
   <div id="player-overlay" class="sf-player-overlay hidden">
     <div class="sf-player-topbar">
@@ -559,10 +589,10 @@
     </button>
   </nav>
 
-  <script src="js/storage.js?v=8" defer></script>
-  <script src="js/tmdb.js?v=8" defer></script>
-  <script src="js/player.js?v=8" defer></script>
-  <script src="js/app.js?v=8" defer></script>
+  <script src="js/storage.js?v=9" defer></script>
+  <script src="js/tmdb.js?v=9" defer></script>
+  <script src="js/player.js?v=9" defer></script>
+  <script src="js/app.js?v=9" defer></script>
   <script>
     if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) {
       window.addEventListener('load', () => {
