@@ -720,7 +720,32 @@ button { cursor: pointer; }
   font-weight: 500;
   cursor: pointer;
 }
-.continue-card { flex: 0 0 240px; width: 240px; }
+.row-track.continue-track {
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  gap: 14px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-bottom: 10px;
+  scroll-snap-type: x proximity;
+  -webkit-overflow-scrolling: touch;
+}
+.continue-card {
+  flex: 0 0 240px;
+  width: 240px;
+  min-width: 240px;
+  max-width: 240px;
+  scroll-snap-align: start;
+}
+@media (max-width: 720px) {
+  .continue-card {
+    flex: 0 0 205px;
+    width: 205px;
+    min-width: 205px;
+    max-width: 205px;
+  }
+}
 .continue-poster { aspect-ratio: 16 / 9; position: relative; }
 .continue-remove {
   position: absolute;
