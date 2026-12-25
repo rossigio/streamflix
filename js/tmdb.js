@@ -40,7 +40,8 @@
   }
 
   async function getDetails(type, id) {
-    const data = await request(`/${type}/${id}`, { append_to_response: 'credits,similar,recommendations' });
+    const append = type === 'tv' ? 'credits,aggregate_credits,similar,recommendations' : 'credits,similar,recommendations';
+    const data = await request(`/${type}/${id}`, { append_to_response: append });
     if (data && !String(data.overview || '').trim()) {
       try {
         const en = await request(`/${type}/${id}`, { language: 'en-US' });
