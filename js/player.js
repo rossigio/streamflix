@@ -369,21 +369,27 @@
       if (server === 'vidlink') {
         const t = sec > 10 ? `&startAt=${sec}&start=${sec}` : '';
         return isTv
-          ? `https://vidlink.pro/tv/${id}/${s}/${e}?autoplay=true&player=jw${t}`
-          : `https://vidlink.pro/movie/${id}?autoplay=true&player=jw${t}`;
+          ? `https://vidlink.pro/tv/${id}/${s}/${e}?autoplay=true&player=jw&lang=it&ds_lang=it${t}`
+          : `https://vidlink.pro/movie/${id}?autoplay=true&player=jw&lang=it&ds_lang=it${t}`;
       }
       if (server === 'vidsrc_me') {
-        return isTv ? `https://vidsrc.me/embed/tv?tmdb=${id}&season=${s}&episode=${e}` : `https://vidsrc.me/embed/movie?tmdb=${id}`;
+        return isTv
+          ? `https://vidsrc.me/embed/tv?tmdb=${id}&season=${s}&episode=${e}&ds_lang=it`
+          : `https://vidsrc.me/embed/movie?tmdb=${id}&ds_lang=it`;
       }
       if (server === 'vidsrc_to') {
-        return isTv ? `https://vidsrc.to/embed/tv/${id}/${s}/${e}` : `https://vidsrc.to/embed/movie/${id}`;
+        return isTv
+          ? `https://vidsrc.to/embed/tv/${id}/${s}/${e}?ds_lang=it`
+          : `https://vidsrc.to/embed/movie/${id}?ds_lang=it`;
       }
       if (server === 'twoembed') {
-        return isTv ? `https://www.2embed.cc/embedtv/${id}&s=${s}&e=${e}` : `https://www.2embed.cc/embed/${id}`;
+        return isTv
+          ? `https://www.2embed.cc/embedtv/${id}&s=${s}&e=${e}&lang=it`
+          : `https://www.2embed.cc/embed/${id}?lang=it`;
       }
       return isTv
-        ? `https://multiembed.mov/?video_id=${id}&tmdb=1&s=${s}&e=${e}`
-        : `https://multiembed.mov/?video_id=${id}&tmdb=1`;
+        ? `https://multiembed.mov/?video_id=${id}&tmdb=1&s=${s}&e=${e}&lang=it`
+        : `https://multiembed.mov/?video_id=${id}&tmdb=1&lang=it`;
     }
 
     openCurrentInNewTab() {
