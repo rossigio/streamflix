@@ -128,11 +128,13 @@
     const sec = document.createElement('section');
     sec.className = 'row-section';
     sec.id = 'home-continue-row';
+    const head = document.createElement('div');
+    head.className = 'row-head';
     const h = document.createElement('h2');
-    h.className = 'row-title';
     h.textContent = 'Continua a riprodurre';
+    head.appendChild(h);
     const track = document.createElement('div');
-    track.className = 'row-track';
+    track.className = 'row-track continue-track';
 
     for (const item of items.slice(0, 16)) {
       const card = document.createElement('article');
@@ -175,7 +177,7 @@
       }));
       track.appendChild(card);
     }
-    sec.append(h, track);
+    sec.append(head, track);
     return sec;
   }
 
