@@ -1,7 +1,7 @@
 (function (global) {
   'use strict';
 
-  const AUTO_SERVERS = ['vidlink', 'vidsrc_to', 'vidsrc_me', 'twoembed', 'superembed'];
+  const AUTO_SERVERS = ['vixsrc', 'vidlink', 'vidsrc_to', 'vidsrc_me', 'twoembed', 'superembed'];
   const SERVER_LABELS = {
     auto: 'Automatica',
     vixsrc: 'VixSrc (ITA)',
@@ -97,7 +97,7 @@
 
       this.currentMedia = null;
       this.currentDetails = null;
-      this.currentServer = localStorage.getItem(SERVER_PREF_KEY) || 'auto';
+      this.currentServer = localStorage.getItem(SERVER_PREF_KEY) || 'vixsrc';
       this.autoIndex = 0;
       this.targetResumeTime = 0;
       this.lastTracked = { currentTime: 0, duration: 0 };
@@ -431,6 +431,17 @@
         url += `#t=${Math.floor(this.targetResumeTime)}`;
       }
       this.lastStreamUrl = url;
+      const shouldAutoOpenTab = server === 'vixsrc';
+      if (shouldAutoOpenTab) {
+        global.open(url, '_blank', 'noopener,noreferrer');
+        if (this.iframe) this.iframe.src = 'about:blank';
+        this.showLoader('VixSrc (ITA) aperto in una nuova scheda per evitare il blocco embed.', true);
+        clearTimeout(this.loaderHintTimer);
+        this.btnNextSource?.classList.remove('hidden');
+        this.btnLoaderExternal?.classList.remove('hidden');
+        showToast('VixSrc (ITA) aperto in una nuova scheda');
+        return;
+      }
       if (this.iframe) {
         this.iframe.setAttribute('referrerpolicy', 'origin');
         this.iframe.setAttribute('allowfullscreen', '');

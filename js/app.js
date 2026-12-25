@@ -155,6 +155,7 @@
         </div>
       `;
       card.querySelector('.continue-remove').addEventListener('click', (e) => {
+        e.preventDefault();
         e.stopPropagation();
         St.removeContinueEntry(item.id, item.type);
         refreshContinueRow();
