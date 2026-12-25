@@ -863,15 +863,25 @@
         } catch {}
       }
 
-      // Cast completo cliccabile (18 iniziali + Mostra tutto il cast)
-      const fullCast = Array.isArray(data.credits?.cast) ? data.credits.cast : [];
+      // Cast completo cliccabile (18 iniziali + espansione a blocchi).
+      // Per le serie TV i credits normali contengono solo il cast corrente:
+      // aggregate_credits include anche gli attori delle stagioni passate.
+      const aggregateCast = type === 'tv' && Array.isArray(data.aggregate_credits?.cast) ? data.aggregate_credits.cast : [];
+      const rawCast = aggregateCast.length ? aggregateCast : (Array.isArray(data.credits?.cast) ? data.credits.cast : []);
+      const fullCast = rawCast
+        .map((p) => ({
+          ...p,
+          character: p.character || (Array.isArray(p.roles) ? p.roles.map((r) => r.character).filter(Boolean).join(' / ') : '')
+        }))
+        .sort((a, b) => (Number(b.total_episode_count) || 0) - (Number(a.total_episode_count) || 0));
       if (fullCast.length) {
         const cg = $('detail-cast-grid');
         const moreBtn = $('detail-cast-more');
         const countEl = $('detail-cast-count');
-        const renderCastSlice = (showAll) => {
+        let castVisible = 18;
+        const renderCastSlice = () => {
           cg.innerHTML = '';
-          const slice = showAll ? fullCast : fullCast.slice(0, 18);
+          const slice = fullCast.slice(0, castVisible);
           for (const p of slice) {
             const photo = p.profile_path ? Api.imgUrl(p.profile_path, 'w185') : '';
             const card = document.createElement('button');
@@ -879,7 +889,7 @@
             card.className = 'cast-card';
             card.innerHTML =
               `<div class="cast-photo">${photo ? `<img src="${esc(photo)}" alt="${esc(p.name)}" loading="lazy" />` : esc(initialsOf(p.name))}</div>` +
-              `<div class="cast-info"><div class="cast-name">${esc(p.name)}</div><div class="cast-role">${esc(p.character || '')}</div></div>`;
+              `<div class="cast-info"><div class="cast-name">${esc(p.name)}</div><div class="cast-role">${esc(p.character || '')}${p.total_episode_count ? ` · ${p.total_episode_count} ep.` : ''}</div></div>`;
             const im = card.querySelector('img');
             if (im) im.addEventListener('error', () => { im.replaceWith(document.createTextNode(initialsOf(p.name))); });
             card.addEventListener('click', () => openPerson(p.id, p));
@@ -889,11 +899,13 @@
           const hiddenCount = fullCast.length - slice.length;
           moreBtn.classList.toggle('hidden', hiddenCount <= 0);
           if (hiddenCount > 0) {
-            moreBtn.textContent = `Mostra tutto il cast (+${hiddenCount})`;
-            moreBtn.onclick = () => renderCastSlice(true);
+            moreBtn.textContent = hiddenCount <= 60
+              ? `Mostra tutto il cast (+${hiddenCount})`
+              : `Mostra altri attori (+60 di ${hiddenCount})`;
+            moreBtn.onclick = () => { castVisible += 60; renderCastSlice(); };
           }
         };
-        renderCastSlice(false);
+        renderCastSlice();
         $('detail-cast-section').classList.remove('hidden');
       }
 
