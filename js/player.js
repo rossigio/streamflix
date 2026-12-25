@@ -49,6 +49,7 @@
   }
 
   const SERVER_PREF_KEY = 'sf_tracker_server_pref';
+  const ACTIVE_SESSION_KEY = 'sf_active_session_v1';
 
   class TrackerPlayer {
     constructor() {
@@ -104,8 +105,10 @@
       this.lastRealMessageAt = 0;
       this.lastStreamUrl = '';
       this.externalActive = false;
+      this.externalPaused = false;
       this.sessionStartedAt = 0;
       this.sessionBaseTime = 0;
+      this.lastReturnPromptAt = 0;
       this.timeTimer = null;
       this.loaderHintTimer = null;
       this.resumeHideTimer = null;
@@ -113,6 +116,110 @@
       this.onCloseCallback = null;
 
       this.initListeners();
+      this.restoreExternalSession();
+    }
+
+    saveActiveSession() {
+      try {
+        if (!this.externalActive || !this.currentMedia) {
+          localStorage.removeItem(ACTIVE_SESSION_KEY);
+          return;
+        }
+        localStorage.setItem(ACTIVE_SESSION_KEY, JSON.stringify({
+          media: this.currentMedia,
+          duration: this.lastTracked.duration || 0,
+          currentTime: this.lastTracked.currentTime || 0,
+          baseTime: this.sessionBaseTime || 0,
+          startedAt: this.sessionStartedAt || Date.now(),
+          paused: Boolean(this.externalPaused),
+          url: this.lastStreamUrl || ''
+        }));
+      } catch {}
+    }
+
+    restoreExternalSession() {
+      try {
+        const raw = localStorage.getItem(ACTIVE_SESSION_KEY);
+        if (!raw) return;
+        const s = JSON.parse(raw);
+        if (!s || !s.media || !s.media.id) return;
+        // Ignore stale sessions older than 8 hours
+        if (s.startedAt && Date.now() - Number(s.startedAt) > 8 * 60 * 60 * 1000) {
+          localStorage.removeItem(ACTIVE_SESSION_KEY);
+          return;
+        }
+        this.currentMedia = s.media;
+        this.lastStreamUrl = s.url || this.buildServerUrl('vixsrc', s.media, s.currentTime || 0);
+        this.externalActive = true;
+        this.externalPaused = Boolean(s.paused);
+        this.sessionBaseTime = Math.max(0, Number(s.baseTime) || Number(s.currentTime) || 0);
+        this.sessionStartedAt = Number(s.startedAt) || Date.now();
+        this.lastTracked = {
+          currentTime: Math.max(0, Number(s.currentTime) || 0),
+          duration: Math.max(0, Number(s.duration) || 0)
+        };
+        if (!this.externalPaused) {
+          this.syncElapsedClock(false);
+          this.startTracking();
+        }
+        this.fetchDetails(this.currentMedia);
+        setTimeout(() => this.notifyExternalBar(), 80);
+      } catch {}
+    }
+
+    notifyExternalBar() {
+      if (typeof global.sfUpdateMiniBar === 'function') {
+        global.sfUpdateMiniBar(this.externalActive ? this.getExternalState() : null);
+      }
+    }
+
+    getExternalState() {
+      if (!this.externalActive || !this.currentMedia) return null;
+      return {
+        media: this.currentMedia,
+        currentTime: Math.max(0, Math.floor(Number(this.lastTracked.currentTime) || 0)),
+        duration: Math.max(0, Math.floor(Number(this.lastTracked.duration) || 0)),
+        paused: Boolean(this.externalPaused),
+        url: this.lastStreamUrl || ''
+      };
+    }
+
+    toggleExternalPause() {
+      if (!this.externalActive || !this.currentMedia) return;
+      if (this.externalPaused) {
+        this.externalPaused = false;
+        this.sessionBaseTime = Math.max(0, Number(this.lastTracked.currentTime) || 0);
+        this.sessionStartedAt = Date.now();
+        this.startTracking();
+        showToast('Timer ripreso');
+      } else {
+        this.syncElapsedClock(false);
+        this.externalPaused = true;
+        clearInterval(this.timeTimer);
+        this.timeTimer = null;
+        this.persistProgress();
+        showToast(`In pausa a ${formatClock(this.lastTracked.currentTime)}`);
+      }
+      this.saveActiveSession();
+      this.notifyExternalBar();
+      this.onCloseCallback?.();
+    }
+
+    markExternalFinished() {
+      if (!this.currentMedia) return;
+      const m = this.currentDetails || this.currentMedia;
+      global.SFStorage.toggleWatched(m, this.currentMedia.type);
+      if (!global.SFStorage.isWatched(this.currentMedia.id, this.currentMedia.type)) {
+        global.SFStorage.toggleWatched(m, this.currentMedia.type);
+      }
+      global.SFStorage.removeContinueEntry(this.currentMedia.id, this.currentMedia.type);
+      this.externalActive = false;
+      this.externalPaused = false;
+      this.stopTracking();
+      this.saveActiveSession();
+      this.notifyExternalBar();
+      showToast(`${this.currentMedia.title} segnato come visto!`);
+      this.onCloseCallback?.();
     }
 
     initListeners() {
@@ -261,7 +368,17 @@
 
       document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'visible' && (this.isOpen() || this.externalActive) && this.currentMedia) {
-          this.syncElapsedClock();
+          if (this.externalActive && !this.externalPaused) {
+            this.syncElapsedClock(false);
+            const elapsedSinceStart = Math.floor((Date.now() - this.sessionStartedAt) / 1000);
+            if (elapsedSinceStart >= 60 && Date.now() - this.lastReturnPromptAt > 45000 && typeof global.sfShowReturnPrompt === 'function') {
+              this.lastReturnPromptAt = Date.now();
+              global.sfShowReturnPrompt(this.getExternalState());
+            }
+          } else {
+            this.syncElapsedClock(false);
+          }
+          this.notifyExternalBar();
         }
       });
 
@@ -512,8 +629,8 @@
       });
     }
 
-    syncElapsedClock() {
-      if (!this.currentMedia || !this.sessionStartedAt) return;
+    syncElapsedClock(triggerUi = true) {
+      if (!this.currentMedia || !this.sessionStartedAt || this.externalPaused) return;
       if (Date.now() - this.lastRealMessageAt <= 12000) return;
       const elapsedSec = Math.max(0, Math.floor((Date.now() - this.sessionStartedAt) / 1000));
       const maxDur = this.lastTracked.duration || Number(this.currentDetails?.runtime || 0) * 60 || 0;
@@ -522,17 +639,25 @@
       if (maxDur > 0) this.lastTracked.duration = maxDur;
       this.updateTimeBadge();
       this.persistProgress();
-      this.onCloseCallback?.();
+      this.saveActiveSession();
+      // Auto-move movies to "Già visti" when >= 92% watched
+      if (this.currentMedia.type === 'movie' && maxDur > 300 && this.lastTracked.currentTime / maxDur >= 0.92) {
+        this.markExternalFinished();
+        return;
+      }
+      this.notifyExternalBar();
+      if (triggerUi) this.onCloseCallback?.();
     }
 
     startTracking() {
       this.stopTracking();
       this.sessionBaseTime = Math.max(0, Number(this.lastTracked.currentTime) || 0);
       this.sessionStartedAt = Date.now();
+      this.saveActiveSession();
       this.timeTimer = setInterval(() => {
-        if ((!this.isOpen() && !this.externalActive) || !this.currentMedia) return;
-        this.syncElapsedClock();
-      }, 10000);
+        if ((!this.isOpen() && !this.externalActive) || !this.currentMedia || this.externalPaused) return;
+        this.syncElapsedClock(true);
+      }, 5000);
     }
 
     stopTracking() {
@@ -544,9 +669,12 @@
 
     stopExternalSession() {
       if (!this.externalActive) return;
-      this.syncElapsedClock();
+      if (!this.externalPaused) this.syncElapsedClock(false);
       this.externalActive = false;
+      this.externalPaused = false;
       this.stopTracking();
+      this.saveActiveSession();
+      this.notifyExternalBar();
       this.onCloseCallback?.();
     }
 
@@ -628,9 +756,12 @@
         }
         this.lastStreamUrl = directUrl;
         this.externalActive = true;
+        this.externalPaused = false;
+        this.lastReturnPromptAt = Date.now();
         this.persistProgress();
         this.fetchDetails(this.currentMedia);
         this.startTracking();
+        this.notifyExternalBar();
         this.overlay.classList.add('hidden');
         document.body.classList.remove('player-open');
         global.open(directUrl, '_blank', 'noopener,noreferrer');

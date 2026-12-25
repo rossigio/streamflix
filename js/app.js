@@ -273,7 +273,17 @@
     if (old) old.remove();
 
     const curSec = Math.max(0, Math.floor(Number(item.currentTime) || 0));
+    const maxSec = Math.max(Number(item.duration) || 0, 7200);
     let draftSec = curSec;
+
+    const presets = [
+      { label: '15m', sec: 900 },
+      { label: '30m', sec: 1800 },
+      { label: '45m', sec: 2700 },
+      { label: '1h', sec: 3600 },
+      { label: '1h15', sec: 4500 },
+      { label: '1h30', sec: 5400 }
+    ].filter((p) => p.sec <= maxSec);
 
     const modal = document.createElement('div');
     modal.id = 'sf-continue-time-modal';
@@ -283,7 +293,18 @@
         <button type="button" class="modal-close" data-ct-close aria-label="Chiudi">&times;</button>
         <div class="continue-time-modal-inner">
           <h3>Imposta minuto · ${esc(titleOf(item))}</h3>
-          <p class="muted small">Se hai saltato avanti nello streaming esterno, inserisci il minuto qui: verrà salvato subito e usato alla prossima riapertura.</p>
+          <p class="muted small">Trascina lo slider o tocca un punto rapido per segnare subito il minuto esatto (anche se non è passato quel tempo).</p>
+          <div class="ct-slider-wrap">
+            <input type="range" class="ct-slider" data-ct-slider min="0" max="${maxSec}" step="30" value="${Math.min(curSec, maxSec)}" />
+            <div class="ct-slider-labels">
+              <span>00:00</span>
+              <strong data-ct-live>${formatClock(curSec)}</strong>
+              <span>${formatClock(maxSec)}</span>
+            </div>
+          </div>
+          <div class="ct-presets">
+            ${presets.map((p) => `<button type="button" class="ct-preset-btn" data-ct-preset="${p.sec}">${p.label}</button>`).join('')}
+          </div>
           <div class="sf-player-time-quick">
             <button type="button" class="btn btn-ghost btn-sm" data-ct-delta="-300">-5m</button>
             <button type="button" class="btn btn-ghost btn-sm" data-ct-delta="-60">-1m</button>
@@ -303,6 +324,14 @@
     `;
 
     const input = modal.querySelector('[data-ct-input]');
+    const slider = modal.querySelector('[data-ct-slider]');
+    const liveLabel = modal.querySelector('[data-ct-live]');
+    const syncDraft = (sec) => {
+      draftSec = Math.max(0, Math.min(maxSec, Math.floor(sec)));
+      input.value = formatClock(draftSec);
+      slider.value = String(draftSec);
+      if (liveLabel) liveLabel.textContent = formatClock(draftSec);
+    };
     const parseInput = (val) => {
       const clean = String(val || '').trim();
       if (!clean) return NaN;
@@ -328,6 +357,8 @@
         window.SFPlayer.sessionBaseTime = safe;
         window.SFPlayer.sessionStartedAt = Date.now();
         window.SFPlayer.lastTracked.currentTime = safe;
+        window.SFPlayer.saveActiveSession?.();
+        window.SFPlayer.notifyExternalBar?.();
       }
       modal.remove();
       refreshContinueRow();
@@ -344,13 +375,16 @@
       }
     };
 
+    slider.addEventListener('input', () => syncDraft(Number(slider.value)));
+    modal.querySelectorAll('[data-ct-preset]').forEach((b) => {
+      b.addEventListener('click', () => syncDraft(Number(b.dataset.ctPreset)));
+    });
     modal.querySelector('[data-ct-close]').addEventListener('click', () => modal.remove());
     modal.addEventListener('click', (e) => { if (e.target === modal) modal.remove(); });
     modal.querySelectorAll('[data-ct-delta]').forEach((b) => {
       b.addEventListener('click', () => {
         const parsed = parseInput(input.value);
-        draftSec = Math.max(0, (Number.isFinite(parsed) ? parsed : draftSec) + Number(b.dataset.ctDelta));
-        input.value = formatClock(draftSec);
+        syncDraft((Number.isFinite(parsed) ? parsed : draftSec) + Number(b.dataset.ctDelta));
       });
     });
     modal.querySelector('[data-ct-reset]').addEventListener('click', () => saveTime(0, false));
@@ -377,6 +411,40 @@
     input.focus();
     input.select();
   }
+
+  // Mini-bar & smart return prompt callbacks for SFPlayer external sessions
+  window.sfUpdateMiniBar = function (state) {
+    const bar = $('sf-mini-bar');
+    if (!bar) return;
+    if (!state || !state.media) {
+      bar.classList.add('hidden');
+      return;
+    }
+    bar.classList.remove('hidden');
+    bar.classList.toggle('is-paused', Boolean(state.paused));
+    const titleEl = $('sf-mini-title');
+    const timeEl = $('sf-mini-time');
+    const pauseBtn = $('sf-mini-pause');
+    const fill = $('sf-mini-bar-fill');
+    if (titleEl) titleEl.textContent = titleOf(state.media);
+    if (timeEl) timeEl.textContent = formatClock(state.currentTime || 0) + (state.duration > 0 ? ` / ${formatClock(state.duration)}` : '');
+    if (pauseBtn) {
+      pauseBtn.textContent = state.paused ? '▶' : '⏸';
+      pauseBtn.title = state.paused ? 'Riprendi timer' : 'Metti in pausa timer';
+    }
+    if (fill) {
+      const pct = state.duration > 0 ? Math.min(100, Math.round(((state.currentTime || 0) / state.duration) * 100)) : 8;
+      fill.style.width = `${pct}%`;
+    }
+  };
+
+  window.sfShowReturnPrompt = function (state) {
+    const box = $('sf-return-prompt');
+    const txt = $('sf-return-text');
+    if (!box || !txt || !state || !state.media) return;
+    txt.innerHTML = `Sei tornato da <strong>${esc(titleOf(state.media))}</strong>: minuto attuale <strong>${formatClock(state.currentTime || 0)}</strong>. È corretto?`;
+    box.classList.remove('hidden');
+  };
 
   function refreshContinueRow() {
     const rowsEl = $('home-rows');
@@ -1932,6 +2000,34 @@
         if (activeView === 'watchlist') renderWatchlist();
       };
     }
+
+    // Bind mini-bar and smart return prompt controls
+    $('sf-mini-pause')?.addEventListener('click', () => window.SFPlayer?.toggleExternalPause?.());
+    $('sf-mini-edit')?.addEventListener('click', () => {
+      const st = window.SFPlayer?.getExternalState?.();
+      if (st?.media) openContinueTimeEditor(Object.assign({}, st.media, { currentTime: st.currentTime, duration: st.duration }));
+    });
+    $('sf-mini-done')?.addEventListener('click', () => window.SFPlayer?.markExternalFinished?.());
+    $('sf-mini-open')?.addEventListener('click', () => window.SFPlayer?.openCurrentInNewTab?.());
+    $('sf-mini-close')?.addEventListener('click', () => {
+      window.SFPlayer?.stopExternalSession?.();
+      toast('Sessione salvata in Continua a riprodurre');
+    });
+
+    $('sf-return-keep')?.addEventListener('click', () => {
+      $('sf-return-prompt')?.classList.add('hidden');
+      toast('Minuto confermato!');
+    });
+    $('sf-return-edit')?.addEventListener('click', () => {
+      $('sf-return-prompt')?.classList.add('hidden');
+      const st = window.SFPlayer?.getExternalState?.();
+      if (st?.media) openContinueTimeEditor(Object.assign({}, st.media, { currentTime: st.currentTime, duration: st.duration }));
+    });
+    $('sf-return-done')?.addEventListener('click', () => {
+      $('sf-return-prompt')?.classList.add('hidden');
+      window.SFPlayer?.markExternalFinished?.();
+    });
+    $('sf-return-close')?.addEventListener('click', () => $('sf-return-prompt')?.classList.add('hidden'));
 
     initExploreFilters();
     updateNavCounts();
