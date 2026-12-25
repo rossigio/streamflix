@@ -2,6 +2,7 @@
   'use strict';
 
   const STORAGE_KEY = 'sf_tracker_v1';
+  const SYNC_STORAGE_KEY = 'sf_sync_config_v1';
 
   const defaultState = () => ({
     apiKey: '',
@@ -25,23 +26,31 @@
   let suppressNotify = false;
 
   function load() {
+    const base = defaultState();
+    let parsed = {};
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return defaultState();
-      const parsed = JSON.parse(raw);
-      const base = defaultState();
-      return Object.assign(base, parsed || {}, {
-        continueWatching: parsed && parsed.continueWatching && typeof parsed.continueWatching === 'object' ? parsed.continueWatching : {},
-        sync: Object.assign(base.sync, parsed && parsed.sync && typeof parsed.sync === 'object' ? parsed.sync : {})
-      });
-    } catch {
-      return defaultState();
-    }
+      if (raw) parsed = JSON.parse(raw) || {};
+    } catch { parsed = {}; }
+    if (!parsed || typeof parsed !== 'object') parsed = {};
+    let dedicatedSync = {};
+    try {
+      const syncRaw = localStorage.getItem(SYNC_STORAGE_KEY);
+      if (syncRaw) dedicatedSync = JSON.parse(syncRaw) || {};
+    } catch { dedicatedSync = {}; }
+    if (!dedicatedSync || typeof dedicatedSync !== 'object') dedicatedSync = {};
+    return Object.assign(base, parsed, {
+      continueWatching: parsed.continueWatching && typeof parsed.continueWatching === 'object' ? parsed.continueWatching : {},
+      sync: Object.assign(base.sync,
+        parsed.sync && typeof parsed.sync === 'object' ? parsed.sync : {},
+        dedicatedSync)
+    });
   }
 
   function save(notify = true) {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      localStorage.setItem(SYNC_STORAGE_KEY, JSON.stringify(state.sync || {}));
     } catch {}
     if (notify && !suppressNotify && typeof onChangeHandler === 'function') {
       onChangeHandler();
