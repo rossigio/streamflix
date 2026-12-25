@@ -880,6 +880,7 @@ body.player-open { overflow: hidden; }
   z-index: 10;
 }
 .sf-player-loader.hidden { display: none; }
+.sf-loader-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center; }
 .sf-spinner {
   width: 38px;
   height: 38px;

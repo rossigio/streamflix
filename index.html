@@ -404,17 +404,21 @@
           <option value="twoembed">2Embed</option>
           <option value="superembed">MultiEmbed</option>
         </select>
+        <button type="button" id="player-btn-external" class="btn btn-ghost btn-sm" title="Apri la fonte in una nuova scheda (consigliato se l'embed è bloccato)">Apri ↗</button>
         <button type="button" id="player-btn-fullscreen" class="btn btn-ghost btn-sm" title="Schermo intero (F)">⛶</button>
       </div>
     </div>
 
     <div class="sf-player-stage">
-      <iframe id="player-iframe" class="sf-player-iframe" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" referrerpolicy="origin" allowfullscreen></iframe>
+      <iframe id="player-iframe" class="sf-player-iframe" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" referrerpolicy="no-referrer" allowfullscreen></iframe>
 
       <div id="player-loader" class="sf-player-loader hidden">
         <div class="sf-spinner"></div>
         <span id="player-loader-text">Caricamento...</span>
-        <button type="button" id="player-btn-next-source" class="btn btn-ghost btn-sm hidden">Prova un'altra fonte →</button>
+        <div class="sf-loader-actions">
+          <button type="button" id="player-btn-next-source" class="btn btn-ghost btn-sm hidden">Prova un'altra fonte →</button>
+          <button type="button" id="player-btn-loader-external" class="btn btn-white btn-sm hidden">Apri in nuova scheda ↗</button>
+        </div>
       </div>
 
       <aside id="player-info-drawer" class="sf-player-info-drawer hidden">
@@ -424,7 +428,10 @@
         </div>
         <div id="player-info-meta" class="muted small"></div>
         <p id="player-info-overview" class="sf-player-info-overview"></p>
-        <button type="button" id="player-info-try-next-src" class="btn btn-ghost btn-sm">Cambia fonte</button>
+        <div class="sf-loader-actions">
+          <button type="button" id="player-info-try-next-src" class="btn btn-ghost btn-sm">Cambia fonte</button>
+          <button type="button" id="player-info-external" class="btn btn-white btn-sm">Apri ↗</button>
+        </div>
       </aside>
 
       <div id="player-time-popover" class="sf-player-time-popover hidden">
