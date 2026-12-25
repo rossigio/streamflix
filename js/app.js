@@ -28,9 +28,15 @@
   }
 
   function updateNavCounts() {
-    $('count-watched').textContent = String(St.getWatched().length);
-    $('count-watchlist').textContent = String(St.getWatchlist().length);
-    $('count-followed').textContent = String(St.getFollowed().length);
+    const wCount = String(St.getWatched().length);
+    const wlCount = String(St.getWatchlist().length);
+    const fCount = String(St.getFollowed().length);
+    $('count-watched').textContent = wCount;
+    $('count-watchlist').textContent = wlCount;
+    $('count-followed').textContent = fCount;
+    if ($('mcount-watched')) $('mcount-watched').textContent = wCount;
+    if ($('mcount-watchlist')) $('mcount-watchlist').textContent = wlCount;
+    if ($('mcount-followed')) $('mcount-followed').textContent = fCount;
     updateNavSyncDot();
   }
 
@@ -51,6 +57,7 @@
     document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.id === `view-${view}`));
     document.querySelectorAll('.nav-link').forEach((b) => b.classList.toggle('active', b.dataset.view === view));
     document.querySelectorAll('.bottom-nav-btn[data-bnav]').forEach((b) => b.classList.toggle('active', b.dataset.bnav === view));
+    document.querySelectorAll('.mqs-pill[data-view]').forEach((b) => b.classList.toggle('active', b.dataset.view === view));
     window.scrollTo({ top: 0, behavior: 'smooth' });
     if (view === 'home') loadHome();
     if (view === 'calendar') renderCalendar();
@@ -198,9 +205,15 @@
       const pct = Math.min(100, Math.max(0, Number(item.progress) || 0));
       const ep = item.type === 'tv' ? `S${item.season || 1}:E${item.episode || 1} · ` : '';
       const timeLabel = item.currentTime > 10 ? `${ep}${formatClock(item.currentTime)}` : (item.type === 'tv' ? `S${item.season || 1}:E${item.episode || 1}` : 'In corso');
+      const isTrackingThis = Boolean(
+        window.SFPlayer?.externalActive &&
+        window.SFPlayer?.currentMedia &&
+        Number(window.SFPlayer.currentMedia.id) === Number(item.id) &&
+        window.SFPlayer.currentMedia.type === item.type
+      );
       card.innerHTML = `
         <div class="card-poster continue-poster">
-          ${poster ? `<img src="${esc(poster)}" alt="${esc(titleOf(item))}" loading="lazy" />` : '<div class="poster-fallback"></div>'}
+          ${poster ? `<img src="${esc(poster)}" alt="${esc(titleOf(item))}" loading="lazy" decoding="async" />` : '<div class="poster-fallback"></div>'}
           <button type="button" class="continue-remove" title="Rimuovi da Continua a riprodurre" aria-label="Rimuovi">&times;</button>
           <span class="continue-play-badge">▶</span>
           <span class="continue-time-badge">${esc(timeLabel)}</span>
@@ -208,15 +221,34 @@
         </div>
         <div class="card-info">
           <div class="card-title">${esc(titleOf(item))}</div>
-          <div class="card-sub">${item.type === 'tv' ? 'Serie TV' : 'Film'}${pct > 0 ? ` · ${pct}%` : ''} · <button type="button" class="btn-link continue-info-link">Info</button></div>
+          <div class="card-sub continue-meta-row">
+            <span>${item.type === 'tv' ? 'Serie TV' : 'Film'}${pct > 0 ? ` · ${pct}%` : ''}</span>
+            <span class="continue-card-actions">
+              ${isTrackingThis ? '<button type="button" class="btn-link continue-stop-link" title="Ferma il timer">⏸ Stop</button>' : ''}
+              <button type="button" class="btn-link continue-time-link" title="Imposta minuto esatto">⏱</button>
+              <button type="button" class="btn-link continue-info-link">Info</button>
+            </span>
+          </div>
         </div>
       `;
       card.querySelector('.continue-remove').addEventListener('click', (e) => {
         e.preventDefault();
         e.stopPropagation();
+        if (isTrackingThis) window.SFPlayer?.stopExternalSession();
         St.removeContinueEntry(item.id, item.type);
         refreshContinueRow();
         toast('Rimosso da Continua a riprodurre');
+      });
+      card.querySelector('.continue-stop-link')?.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        window.SFPlayer?.stopExternalSession();
+        toast('Timer fermato e minuto salvato');
+      });
+      card.querySelector('.continue-time-link')?.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        openContinueTimeEditor(item);
       });
       card.querySelector('.continue-info-link').addEventListener('click', (e) => {
         e.stopPropagation();
@@ -234,6 +266,116 @@
     }
     sec.append(head, track);
     return sec;
+  }
+
+  function openContinueTimeEditor(item) {
+    const old = $('sf-continue-time-modal');
+    if (old) old.remove();
+
+    const curSec = Math.max(0, Math.floor(Number(item.currentTime) || 0));
+    let draftSec = curSec;
+
+    const modal = document.createElement('div');
+    modal.id = 'sf-continue-time-modal';
+    modal.className = 'modal-overlay';
+    modal.innerHTML = `
+      <div class="modal-box continue-time-modal-box">
+        <button type="button" class="modal-close" data-ct-close aria-label="Chiudi">&times;</button>
+        <div class="continue-time-modal-inner">
+          <h3>Imposta minuto · ${esc(titleOf(item))}</h3>
+          <p class="muted small">Se hai saltato avanti nello streaming esterno, inserisci il minuto qui: verrà salvato subito e usato alla prossima riapertura.</p>
+          <div class="sf-player-time-quick">
+            <button type="button" class="btn btn-ghost btn-sm" data-ct-delta="-300">-5m</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-ct-delta="-60">-1m</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-ct-delta="60">+1m</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-ct-delta="300">+5m</button>
+          </div>
+          <div class="sf-player-time-form">
+            <input type="text" class="input" data-ct-input value="${formatClock(curSec)}" placeholder="mm:ss o hh:mm:ss" />
+            <button type="button" class="btn btn-red btn-sm" data-ct-save>Salva</button>
+          </div>
+          <div class="continue-time-footer">
+            <button type="button" class="btn btn-ghost btn-sm" data-ct-reset>Azzera (00:00)</button>
+            <button type="button" class="btn btn-white btn-sm" data-ct-play>Salva e apri ↗</button>
+          </div>
+        </div>
+      </div>
+    `;
+
+    const input = modal.querySelector('[data-ct-input]');
+    const parseInput = (val) => {
+      const clean = String(val || '').trim();
+      if (!clean) return NaN;
+      if (/^\d+$/.test(clean)) return Number(clean) * 60;
+      const parts = clean.split(':').map((p) => Number(p.trim()));
+      if (parts.some((n) => !Number.isFinite(n) || n < 0)) return NaN;
+      if (parts.length === 2) return parts[0] * 60 + parts[1];
+      if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
+      return NaN;
+    };
+
+    const saveTime = (sec, reopen = false) => {
+      const safe = Math.max(0, Math.floor(sec));
+      const dur = Number(item.duration) || 0;
+      const pct = dur > 0 ? Math.min(100, Math.round((safe / dur) * 100)) : (safe > 10 ? 15 : 5);
+      St.saveContinueEntry(Object.assign({}, item, {
+        currentTime: safe,
+        duration: dur,
+        progress: pct,
+        updatedAt: Date.now()
+      }));
+      if (window.SFPlayer?.externalActive && Number(window.SFPlayer.currentMedia?.id) === Number(item.id)) {
+        window.SFPlayer.sessionBaseTime = safe;
+        window.SFPlayer.sessionStartedAt = Date.now();
+        window.SFPlayer.lastTracked.currentTime = safe;
+      }
+      modal.remove();
+      refreshContinueRow();
+      toast(`Ripresa impostata su ${formatClock(safe)}`);
+      if (reopen) {
+        window.SFPlayer?.play(Object.assign({}, item, { currentTime: safe }), {
+          type: item.type,
+          season: item.season || 1,
+          episode: item.episode || 1,
+          episodeTitle: item.episodeTitle || '',
+          currentTime: safe,
+          duration: dur
+        });
+      }
+    };
+
+    modal.querySelector('[data-ct-close]').addEventListener('click', () => modal.remove());
+    modal.addEventListener('click', (e) => { if (e.target === modal) modal.remove(); });
+    modal.querySelectorAll('[data-ct-delta]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const parsed = parseInput(input.value);
+        draftSec = Math.max(0, (Number.isFinite(parsed) ? parsed : draftSec) + Number(b.dataset.ctDelta));
+        input.value = formatClock(draftSec);
+      });
+    });
+    modal.querySelector('[data-ct-reset]').addEventListener('click', () => saveTime(0, false));
+    modal.querySelector('[data-ct-save]').addEventListener('click', () => {
+      const sec = parseInput(input.value);
+      if (!Number.isFinite(sec) || sec < 0) { toast('Formato non valido (usa mm:ss o hh:mm:ss)'); return; }
+      saveTime(sec, false);
+    });
+    modal.querySelector('[data-ct-play]').addEventListener('click', () => {
+      const sec = parseInput(input.value);
+      if (!Number.isFinite(sec) || sec < 0) { toast('Formato non valido (usa mm:ss o hh:mm:ss)'); return; }
+      saveTime(sec, true);
+    });
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        modal.querySelector('[data-ct-save]').click();
+      } else if (e.key === 'Escape') {
+        modal.remove();
+      }
+    });
+
+    document.body.appendChild(modal);
+    input.focus();
+    input.select();
   }
 
   function refreshContinueRow() {
@@ -793,16 +935,21 @@
     if (!force && calendarItemsCache && Date.now() - calendarLoadedAt < 10 * 60 * 1000) {
       return calendarItemsCache;
     }
-    const [upMovies, nowMovies, onAirTv] = await Promise.all([
-      Api.getUpcomingMovies().catch(() => ({ results: [] })),
-      Api.getNowPlayingMovies().catch(() => ({ results: [] })),
-      Api.getOnTheAirTv().catch(() => ({ results: [] }))
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const [up1, up2, discMovies, nowMovies, onAir1, onAir2] = await Promise.all([
+      Api.getUpcomingMovies(1).catch(() => ({ results: [] })),
+      Api.getUpcomingMovies(2).catch(() => ({ results: [] })),
+      Api.discover('movie', { 'primary_release_date.gte': todayIso, sort_by: 'popularity.desc', region: 'IT', page: 1 }).catch(() => ({ results: [] })),
+      Api.getNowPlayingMovies(1).catch(() => ({ results: [] })),
+      Api.getOnTheAirTv(1).catch(() => ({ results: [] })),
+      Api.getOnTheAirTv(2).catch(() => ({ results: [] }))
     ]);
     const list = [];
     const seen = new Set();
 
     const add = (raw, type, dateStr) => {
-      if (!raw || !raw.id || !dateStr) return;
+      if (!raw || !raw.id || raw.adult || !dateStr) return;
+      if (St.isWatched(raw.id, type) || St.getFeedback(raw.id, type) === 'dislike') return;
       const k = `${type}_${raw.id}`;
       if (seen.has(k)) return;
       seen.add(k);
@@ -812,13 +959,17 @@
         media_type: type,
         type,
         _releaseDate: dateStr,
-        _daysUntil: d
+        _daysUntil: d,
+        _match: St.computeMatch(raw)
       }));
     };
 
-    for (const m of upMovies.results || []) add(m, 'movie', m.release_date);
+    for (const m of up1.results || []) add(m, 'movie', m.release_date);
+    for (const m of up2.results || []) add(m, 'movie', m.release_date);
+    for (const m of discMovies.results || []) add(m, 'movie', m.release_date);
     for (const m of nowMovies.results || []) add(m, 'movie', m.release_date);
-    for (const tv of onAirTv.results || []) add(tv, 'tv', tv.first_air_date);
+    for (const tv of onAir1.results || []) add(tv, 'tv', tv.first_air_date);
+    for (const tv of onAir2.results || []) add(tv, 'tv', tv.first_air_date);
 
     // Enrich tracked TV shows with exact next_episode_to_air dates
     const trackedTvIds = new Set();
@@ -855,14 +1006,21 @@
     if (!container) return;
     const typeFilter = $('calendar-filter-type')?.value || 'all';
     const rangeFilter = $('calendar-filter-range')?.value || 'all';
+    const sortMode = $('calendar-filter-sort')?.value || 'match';
     container.innerHTML = buildSkeletonHtml(1);
 
     try {
       let items = await loadCalendarItems(force);
+      items = items.slice();
       if (typeFilter !== 'all') items = items.filter((x) => x.type === typeFilter);
       if (rangeFilter !== 'all') {
         const maxD = Number(rangeFilter);
         items = items.filter((x) => x._daysUntil <= maxD);
+      }
+      if (sortMode === 'match') {
+        items.sort((a, b) => (Number(b._match) || 0) - (Number(a._match) || 0) || a._daysUntil - b._daysUntil);
+      } else {
+        items.sort((a, b) => a._daysUntil - b._daysUntil || String(a._releaseDate).localeCompare(String(b._releaseDate)));
       }
       if (!items.length) {
         container.innerHTML = '<div class="empty"><h3>Nessuna uscita trovata</h3><p>Prova ad ampliare l\'intervallo o cambiare filtro.</p></div>';
@@ -902,7 +1060,7 @@
             `${poster ? `<img class="calendar-thumb" src="${esc(poster)}" alt="${esc(titleOf(it))}" loading="lazy" decoding="async" />` : '<div class="calendar-thumb"></div>'}` +
             `<div class="calendar-info">` +
               `<div class="calendar-title">${esc(titleOf(it))}</div>` +
-              `<div class="calendar-meta">${it.type === 'tv' ? 'Serie TV' : 'Film'}${it._epTag ? ` · ${esc(it._epTag)}` : ''} · ${esc(dateIt)}</div>` +
+              `<div class="calendar-meta">${it.type === 'tv' ? 'Serie TV' : 'Film'}${it._epTag ? ` · ${esc(it._epTag)}` : ''} · ${esc(dateIt)} · <span class="calendar-match">${Number(it._match || St.computeMatch(it))}% match</span></div>` +
               `<span class="calendar-countdown ${badgeClass}">${esc(dLabel)}</span>` +
             `</div>` +
             `<div class="calendar-actions">` +
@@ -1782,7 +1940,7 @@
     $('btn-brand').addEventListener('click', () => switchView('home'));
     document.querySelectorAll('.nav-link').forEach((btn) => btn.addEventListener('click', () => switchView(btn.dataset.view)));
 
-    // Mobile Bottom Navigation Bar
+    // Mobile Bottom Navigation Bar & Quick Strip
     $('bottom-nav')?.addEventListener('click', (e) => {
       const btn = e.target.closest('.bottom-nav-btn[data-bnav]');
       if (!btn) return;
@@ -1790,6 +1948,11 @@
       if (target === 'recommend') openRecommend();
       else switchView(target);
     });
+    $('mobile-quick-strip')?.addEventListener('click', (e) => {
+      const pill = e.target.closest('.mqs-pill[data-view]');
+      if (pill) switchView(pill.dataset.view);
+    });
+    $('btn-mqs-recommend')?.addEventListener('click', openRecommend);
 
     // Auto-hiding compact navbar on scroll
     const navbar = $('navbar');
@@ -1881,6 +2044,7 @@
     $('watchlist-filter-type').addEventListener('change', renderWatchlist);
     $('calendar-filter-type')?.addEventListener('change', () => renderCalendar(false));
     $('calendar-filter-range')?.addEventListener('change', () => renderCalendar(false));
+    $('calendar-filter-sort')?.addEventListener('change', () => renderCalendar(false));
     $('calendar-refresh')?.addEventListener('click', () => renderCalendar(true));
 
     // Modals close

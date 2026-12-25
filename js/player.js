@@ -104,6 +104,8 @@
       this.lastRealMessageAt = 0;
       this.lastStreamUrl = '';
       this.externalActive = false;
+      this.sessionStartedAt = 0;
+      this.sessionBaseTime = 0;
       this.timeTimer = null;
       this.loaderHintTimer = null;
       this.resumeHideTimer = null;
@@ -220,7 +222,8 @@
       });
 
       global.addEventListener('message', (event) => {
-        if (!this.isOpen() || !this.currentMedia) return;
+        if (!this.currentMedia) return;
+        if (!this.isOpen() && !this.externalActive) return;
         let data = event?.data;
         if (!data) return;
         if (typeof data === 'string') {
@@ -230,22 +233,35 @@
         if (data.type === 'MEDIA_DATA' && data.data) {
           const itemData = data.data[String(this.currentMedia.id)];
           const prog = itemData?.progress;
-          if (prog && Number(prog.watched) > 0) {
+          if (prog && Number(prog.watched) >= 0) {
             this.lastRealMessageAt = Date.now();
+            this.sessionBaseTime = Number(prog.watched) || 0;
+            this.sessionStartedAt = Date.now();
             this.lastTracked = {
-              currentTime: Number(prog.watched) || 0,
+              currentTime: this.sessionBaseTime,
               duration: Number(prog.duration) || this.lastTracked.duration || 0
             };
             this.updateTimeBadge();
             this.persistProgress();
+            this.onCloseCallback?.();
           }
         } else if (data.type === 'PLAYER_EVENT' && data.data && Number.isFinite(Number(data.data.currentTime))) {
           this.lastRealMessageAt = Date.now();
+          this.sessionBaseTime = Math.max(0, Number(data.data.currentTime) || 0);
+          this.sessionStartedAt = Date.now();
           this.lastTracked = {
-            currentTime: Number(data.data.currentTime) || 0,
+            currentTime: this.sessionBaseTime,
             duration: Number(data.data.duration) || this.lastTracked.duration || 0
           };
           this.updateTimeBadge();
+          this.persistProgress();
+          this.onCloseCallback?.();
+        }
+      });
+
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible' && (this.isOpen() || this.externalActive) && this.currentMedia) {
+          this.syncElapsedClock();
         }
       });
 
@@ -496,20 +512,26 @@
       });
     }
 
+    syncElapsedClock() {
+      if (!this.currentMedia || !this.sessionStartedAt) return;
+      if (Date.now() - this.lastRealMessageAt <= 12000) return;
+      const elapsedSec = Math.max(0, Math.floor((Date.now() - this.sessionStartedAt) / 1000));
+      const maxDur = this.lastTracked.duration || Number(this.currentDetails?.runtime || 0) * 60 || 0;
+      const next = this.sessionBaseTime + elapsedSec;
+      this.lastTracked.currentTime = maxDur > 0 ? Math.min(maxDur, next) : next;
+      if (maxDur > 0) this.lastTracked.duration = maxDur;
+      this.updateTimeBadge();
+      this.persistProgress();
+      this.onCloseCallback?.();
+    }
+
     startTracking() {
       this.stopTracking();
+      this.sessionBaseTime = Math.max(0, Number(this.lastTracked.currentTime) || 0);
+      this.sessionStartedAt = Date.now();
       this.timeTimer = setInterval(() => {
         if ((!this.isOpen() && !this.externalActive) || !this.currentMedia) return;
-        if (this.isOpen() && document.hidden) return;
-        if (Date.now() - this.lastRealMessageAt > 12000) {
-          const maxDur = this.lastTracked.duration || Number(this.currentDetails?.runtime || 0) * 60 || 0;
-          const next = (this.lastTracked.currentTime || 0) + 10;
-          this.lastTracked.currentTime = maxDur > 0 ? Math.min(maxDur, next) : next;
-          if (maxDur > 0) this.lastTracked.duration = maxDur;
-          this.updateTimeBadge();
-          this.persistProgress();
-          if (this.externalActive) this.onCloseCallback?.();
-        }
+        this.syncElapsedClock();
       }, 10000);
     }
 
@@ -517,6 +539,15 @@
       clearInterval(this.timeTimer);
       clearTimeout(this.loaderHintTimer);
       this.timeTimer = null;
+      this.sessionStartedAt = 0;
+    }
+
+    stopExternalSession() {
+      if (!this.externalActive) return;
+      this.syncElapsedClock();
+      this.externalActive = false;
+      this.stopTracking();
+      this.onCloseCallback?.();
     }
 
     async fetchDetails(media) {
@@ -524,10 +555,12 @@
       const token = ++this.detailsToken;
       try {
         const d = await global.SFTmdb.getDetails(media.type, media.id);
-        if (token !== this.detailsToken || !this.isOpen()) return;
+        if (token !== this.detailsToken || (!this.isOpen() && !this.externalActive)) return;
         this.currentDetails = d;
         if (media.type === 'movie' && Number(d?.runtime) > 0 && !this.lastTracked.duration) {
           this.lastTracked.duration = Number(d.runtime) * 60;
+          this.persistProgress();
+          this.onCloseCallback?.();
         }
         this.updateSubtitleMeta();
       } catch {}
