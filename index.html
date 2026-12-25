@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://api.themoviedb.org" crossorigin />
   <link rel="preconnect" href="https://image.tmdb.org" crossorigin />
   <link rel="manifest" href="manifest.json" />
-  <link rel="stylesheet" href="styles.css?v=5" />
+  <link rel="stylesheet" href="styles.css?v=8" />
 </head>
 <body>
   <header class="navbar" id="navbar">
@@ -48,6 +48,13 @@
       </button>
     </div>
   </header>
+
+  <!-- MOBILE QUICK STRIP (Calendario + Persone con contatore) -->
+  <div class="mobile-quick-strip" id="mobile-quick-strip" aria-label="Altre sezioni">
+    <button type="button" class="mqs-pill" data-view="calendar">📅 Calendario</button>
+    <button type="button" class="mqs-pill" data-view="followed">👥 Persone <span class="mqs-count" id="mcount-followed">0</span></button>
+    <button type="button" class="mqs-pill mqs-pill-accent" id="btn-mqs-recommend">🎲 Consiglia film</button>
+  </div>
 
   <main class="main">
     <!-- HOME -->
@@ -183,6 +190,10 @@
           <option value="all">Tutte le uscite</option>
           <option value="7">Prossimi 7 giorni</option>
           <option value="30">Prossimi 30 giorni</option>
+        </select>
+        <select id="calendar-filter-sort" class="select" aria-label="Ordina per">
+          <option value="match">Suggeriti per te (% match)</option>
+          <option value="date">Per data di uscita</option>
         </select>
         <button type="button" id="calendar-refresh" class="btn btn-ghost btn-sm">↻ Aggiorna</button>
       </div>
@@ -540,18 +551,18 @@
     </button>
     <button type="button" class="bottom-nav-btn" data-bnav="watched">
       <span class="bnav-ico" aria-hidden="true">✓</span>
-      <span>Visti</span>
+      <span>Visti <em class="bnav-count" id="mcount-watched">0</em></span>
     </button>
     <button type="button" class="bottom-nav-btn" data-bnav="watchlist">
       <span class="bnav-ico" aria-hidden="true">+</span>
-      <span>Lista</span>
+      <span>Lista <em class="bnav-count" id="mcount-watchlist">0</em></span>
     </button>
   </nav>
 
-  <script src="js/storage.js?v=5" defer></script>
-  <script src="js/tmdb.js?v=5" defer></script>
-  <script src="js/player.js?v=5" defer></script>
-  <script src="js/app.js?v=5" defer></script>
+  <script src="js/storage.js?v=8" defer></script>
+  <script src="js/tmdb.js?v=8" defer></script>
+  <script src="js/player.js?v=8" defer></script>
+  <script src="js/app.js?v=8" defer></script>
   <script>
     if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) {
       window.addEventListener('load', () => {
