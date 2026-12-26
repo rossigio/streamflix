@@ -83,7 +83,7 @@
     const year = yearOf(item);
     const poster = item.poster_path ? Api.imgUrl(item.poster_path, 'w342') : '';
     const watched = St.isWatched(item.id, type);
-    const tvProgress = type === 'tv' ? St.getContinueWatching().find((x) => Number(x.id) === Number(item.id) && x.type === 'tv') : null;
+    const tvProgress = St.getContinueWatching().find((x) => Number(x.id) === Number(item.id) && x.type === type); const progressLabel=tvProgress?(type==='tv'?`▶ S${tvProgress.season||1}:E${tvProgress.episode||1}`:`▶ In corso`):'';
     const inList = St.isInWatchlist(item.id, type);
     const tmdbVote = Number(item.vote_average) || 0;
     const match = St.computeMatch(item);
@@ -99,9 +99,9 @@
       `<div class="card-poster">` +
         (poster ? `<img src="${esc(poster)}" alt="${esc(title)}" loading="lazy" decoding="async" />` : `<div class="card-noposter">${esc(title)}</div>`) +
         `<span class="badge-tl">${type === 'tv' ? 'Serie TV' : 'Film'}</span>` +
-        (relBadge ? `<span class="badge-release ${esc(relClass)}">${esc(relBadge)}</span>` : (tvProgress ? `<span class="badge-tr">▶ S${tvProgress.season || 1}:E${tvProgress.episode || 1}</span>` : (watched ? `<span class="badge-tr">✓ Visto</span>` : ''))) +
+        (relBadge ? `<span class="badge-release ${esc(relClass)}">${esc(relBadge)}</span>` : (tvProgress ? `<span class="badge-tr">${progressLabel}</span>` : (watched ? `<span class="badge-tr">${opts.watchlist?'↻ Da rivedere':'✓ Visto'}</span>` : ''))) +
         (tmdbVote > 0 ? `<span class="badge-bl">★ ${tmdbVote.toFixed(1)}</span>` : '') +
-        `<span class="badge-br">${match}%</span>` +
+        (opts.watchlist?'':`<span class="badge-br">${match}%</span>`) +
         `</div>` +
       `</div>` +
       `<div class="card-info">` +
@@ -119,7 +119,7 @@
     const listBtn = card.querySelector('[data-qa="list"]');
     listBtn?.addEventListener('click', (e) => {
       e.stopPropagation();
-      if(!St.isInWatchlist(item.id,type)&&(St.isWatched(item.id,type)||St.getContinueWatching().some(x=>Number(x.id)===Number(item.id)&&x.type===type))){toast(St.isWatched(item.id,type)?'Già in Già visti: rimuovilo prima per metterlo in Da vedere':'È in Continua: finiscilo o rimuovilo prima');return;} const added = St.toggleWatchlist(item, type);
+      const added = St.toggleWatchlist(item, type);
       listBtn.classList.toggle('is-active', added);
       listBtn.textContent = added ? '✓' : '+';
       listBtn.title = added ? 'Rimuovi da Da vedere' : 'Aggiungi a Da vedere';
@@ -1307,7 +1307,7 @@
       grid.innerHTML = '<div class="empty"><h3>La tua lista "Da vedere" è vuota</h3><p>Salva qui i film e le serie TV che vuoi recuperare.</p></div>';
       return;
     }
-    for (const it of list) grid.appendChild(createMediaCard(it, { type: it.type }));
+    for (const it of list) grid.appendChild(createMediaCard(it, { type: it.type, watchlist:true }));
   }
 
   function renderFollowed() {
@@ -1385,7 +1385,7 @@
       }));
 
       actions.appendChild(mkBtn(inList ? '✓ In Da vedere' : '+ Da vedere', inList ? 'btn-active' : 'btn-ghost', () => {
-        if(!St.isInWatchlist(id,type)&&(watched||savedCw)){toast(watched?'Già in Già visti: rimuovilo prima per metterlo in Da vedere':'È in Continua: finiscilo o rimuovilo prima');return;} const now = St.toggleWatchlist(itemData, type);
+        const now = St.toggleWatchlist(itemData, type);
         updateNavCounts();
         toast(now ? 'Aggiunto a Da vedere' : 'Rimosso da Da vedere');
         renderActionsAndRating(itemData);
