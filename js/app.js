@@ -102,10 +102,6 @@
         (relBadge ? `<span class="badge-release ${esc(relClass)}">${esc(relBadge)}</span>` : (tvProgress ? `<span class="badge-tr">▶ S${tvProgress.season || 1}:E${tvProgress.episode || 1}</span>` : (watched ? `<span class="badge-tr">✓ Visto</span>` : ''))) +
         (tmdbVote > 0 ? `<span class="badge-bl">★ ${tmdbVote.toFixed(1)}</span>` : '') +
         `<span class="badge-br">${match}%</span>` +
-        `<div class="card-quick-actions">` +
-          `<button type="button" class="card-qa-btn qa-play" data-qa="play" title="Guarda ora" aria-label="Guarda ora">▶</button>` +
-          `<button type="button" class="card-qa-btn ${inList ? 'is-active' : ''}" data-qa="list" title="${inList ? 'Rimuovi da Da vedere' : 'Aggiungi a Da vedere'}" aria-label="Da vedere">${inList ? '✓' : '+'}</button>` +
-          `<button type="button" class="card-qa-btn ${watched ? 'is-active' : ''}" data-qa="seen" title="${watched ? 'Rimuovi da Già visti' : 'Segna come visto'}" aria-label="Già visto">✓</button>` +
         `</div>` +
       `</div>` +
       `<div class="card-info">` +
