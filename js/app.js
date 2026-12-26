@@ -1069,6 +1069,27 @@
     wrap.classList.toggle('hidden',watchedGroupMode!=='grouped'); if(watchedGroupMode==='grouped'&&!sagaRerendering){sagaRerendering=true;renderWatched();sagaRerendering=false;}
   }
 
+
+  async function renderWatchedProgress(statusFilter,typeFilter,query){
+    const wrap=$('watched-progress-wrap'),listEl=$('watched-progress-list');if(!wrap||!listEl)return;
+    let items=St.getContinueWatching().filter(x=>x.type==='tv');
+    if(typeFilter==='movie'||statusFilter==='favorites'||statusFilter==='unrated')items=[];
+    if(query)items=items.filter(x=>titleOf(x).toLowerCase().includes(query));
+    wrap.classList.toggle('hidden',!items.length);listEl.innerHTML='';
+    for(const it of items){
+      const card=document.createElement('article');card.className='progress-series-card';
+      const poster=it.poster_path?Api.imgUrl(it.poster_path,'w185'):'';
+      card.innerHTML=`${poster?`<img src="${esc(poster)}" alt="">`:''}<div class="progress-main"><strong>${esc(titleOf(it))}</strong><div class="muted small">Visto fino a S${it.season||1}:E${it.episode||1}</div><div class="progress-meta muted small">Calcolo episodi…</div><div class="progress-bar"><div class="progress-fill" style="width:${Math.max(2,Number(it.progress)||2)}%"></div></div><div class="progress-actions"><button type="button" class="btn btn-white btn-sm" data-progress-open>Scheda</button><button type="button" class="btn btn-ghost btn-sm" data-progress-next>Segna prossimo visto</button></div></div>`;
+      card.querySelector('[data-progress-open]').onclick=()=>openDetail(it,'tv');
+      card.querySelector('[data-progress-next]').onclick=()=>{const set=new Set(it.watchedEpisodes||[]);set.add(`${it.season||1}:${it.episode||1}`);St.saveContinueEntry({...it,episode:(Number(it.episode)||1)+1,watchedEpisodes:[...set],progress:0,currentTime:0,updatedAt:Date.now()});toast('Episodio segnato visto');renderWatched();};
+      listEl.appendChild(card);
+      try{const d=await Api.getDetails('tv',it.id);const seasons=(d.seasons||[]).filter(s=>s.season_number>0);const last=d.last_episode_to_air;let total=0,seasonTotal=0,before=0;for(const s of seasons){let count=Number(s.episode_count)||0;if(last&&s.season_number===last.season_number)count=Math.min(count,last.episode_number);if(last&&s.season_number>last.season_number)count=0;total+=count;if(s.season_number<(it.season||1))before+=count;if(s.season_number===(it.season||1))seasonTotal=count;}
+        const seenSet=new Set(it.watchedEpisodes||[]);const seen=seenSet.size||Math.min(total,before+(Number(it.episode)||1));const pct=total?Math.round(seen/total*100):0;const spct=seasonTotal?Math.round((Number(it.episode)||1)/seasonTotal*100):0;
+        card.querySelector('.progress-meta').textContent=`Serie ${seen}/${total||'?'} episodi · ${pct}% · Stagione ${it.episode||1}/${seasonTotal||'?'} · ${spct}%${d.next_episode_to_air?` · Prossimo S${d.next_episode_to_air.season_number}:E${d.next_episode_to_air.episode_number}`:''}`;
+        card.querySelector('.progress-fill').style.width=`${Math.max(2,pct)}%`;
+      }catch{card.querySelector('.progress-meta').textContent=`Progresso episodio ${Math.round(Number(it.progress)||0)}%`;}
+    }
+  }
   function renderWatched() {
     const typeFilter = $('watched-filter-type').value;
     const sortBy = $('watched-sort').value;
@@ -1102,6 +1123,7 @@
       list = list.filter((x) => x.type === 'tv' && progressIds.has(Number(x.id)));
     } else if (statusFilter === 'favorites') list = list.filter((x) => (St.getRating(x.id, x.type) || 0) >= 8);
     else if (statusFilter === 'unrated') list = list.filter((x) => !St.getRating(x.id, x.type));
+    renderWatchedProgress(statusFilter,typeFilter,watchedQuery);
     if (sortBy === 'tmdb') list.sort((a, b) => (Number(b.vote_average) || 0) - (Number(a.vote_average) || 0));
     else if (sortBy === 'year') list.sort((a, b) => String(b.release_date || '').localeCompare(String(a.release_date || '')));
     else if (sortBy === 'myrating') list.sort((a, b) => (St.getRating(b.id, b.type) || 0) - (St.getRating(a.id, a.type) || 0));
@@ -1112,7 +1134,7 @@
     $('watched-stats').innerHTML = `<span class="pill pill-green">${allList.length} titoli visti · ${sagaWatchedIds.size} in saghe</span>`;
     const grid = $('watched-grid');
     grid.innerHTML = '';
-    if (!list.length) {
+    if (!list.length && statusFilter!=='in-progress') {
       grid.innerHTML = `<div class="empty"><h3>${allList.length ? 'Nessun titolo con questi filtri' : 'Ancora nessun titolo visto'}</h3><p>${allList.length ? 'Prova a cambiare ricerca o filtro.' : 'Apri un film o una serie TV e clicca Segna come visto.'}</p></div>`;
       return;
     }
@@ -1286,7 +1308,7 @@
     if (typeFilter !== 'all') list = list.filter((x) => x.type === typeFilter);
     const grid = $('watchlist-grid');
     grid.innerHTML = '';
-    if (!list.length) {
+    if (!list.length && statusFilter!=='in-progress') {
       grid.innerHTML = '<div class="empty"><h3>La tua lista "Da vedere" è vuota</h3><p>Salva qui i film e le serie TV che vuoi recuperare.</p></div>';
       return;
     }
@@ -1297,7 +1319,7 @@
     const list = St.getFollowed();
     const grid = $('followed-grid');
     grid.innerHTML = '';
-    if (!list.length) {
+    if (!list.length && statusFilter!=='in-progress') {
       grid.innerHTML = '<div class="empty"><h3>Nessuna persona seguita</h3><p>Clicca su un attore o un regista dentro la scheda di un film e premi "+ Segui".</p></div>';
       return;
     }
