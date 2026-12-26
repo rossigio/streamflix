@@ -668,7 +668,7 @@
         logoEl.src = logoUrl;
       }).catch(() => {});
     }
-    const meta = [yearOf(item), item.vote_average ? `★ ${Number(item.vote_average).toFixed(1)} TMDB` : '', `${St.computeMatch(item)}% match`].filter(Boolean);
+    const meta = [yearOf(item), item.vote_average ? `★ ${Number(item.vote_average).toFixed(1)} TMDB` : '', `${St.computeMatch(item)}% per te`].filter(Boolean);
     $('hero-meta').innerHTML = meta.map((m) => `<span class="pill">${esc(m)}</span>`).join('');
     $('hero-overview').textContent = item.overview || '';
     const actions = $('hero-actions');
@@ -1245,7 +1245,7 @@
             `${poster ? `<img class="calendar-thumb" src="${esc(poster)}" alt="${esc(titleOf(it))}" loading="lazy" decoding="async" />` : '<div class="calendar-thumb"></div>'}` +
             `<div class="calendar-info">` +
               `<div class="calendar-title">${esc(titleOf(it))}</div>` +
-              `<div class="calendar-meta">${it.type === 'tv' ? 'Serie TV' : 'Film'}${it._epTag ? ` · ${esc(it._epTag)}` : ''} · ${esc(dateIt)} · <span class="calendar-match">${Number(it._match || St.computeMatch(it))}% match</span></div>` +
+              `<div class="calendar-meta">${it.type === 'tv' ? 'Serie TV' : 'Film'}${it._epTag ? ` · ${esc(it._epTag)}` : ''} · ${esc(dateIt)} · <span class="calendar-match">${Number(it._match || St.computeMatch(it))}% per te</span></div>` +
               `<span class="calendar-countdown ${badgeClass}">${esc(dLabel)}</span>` +
             `</div>` +
             `<div class="calendar-actions">` +
@@ -1396,7 +1396,7 @@
       const year = yearOf(data);
       const runtime = data.runtime ? `${data.runtime} min` : (data.number_of_seasons ? `${data.number_of_seasons} stagioni` : '');
       const tmdbVote = Number(data.vote_average) > 0 ? `★ ${Number(data.vote_average).toFixed(1)} TMDB (${data.vote_count || 0} voti)` : '';
-      const match = `${St.computeMatch(data)}% match`;
+      const match = `${St.computeMatch(data)}% per te`;
       $('detail-badges').innerHTML = [
         `<span class="pill">${type === 'tv' ? 'Serie TV' : 'Film'}</span>`,
         year ? `<span class="pill">${esc(year)}</span>` : '',
@@ -2096,7 +2096,7 @@
       card.innerHTML = `
         <div class="recommend-poster">
           ${img ? `<img src="${esc(img)}" alt="${esc(titleOf(item))}" loading="lazy" />` : '<div class="card-noposter"></div>'}
-          <span class="recommend-match-badge">${item._match}% match</span>
+          <span class="recommend-match-badge">${item._match}% per te</span>
           ${vote ? `<span class="recommend-vote-badge">${esc(vote)}</span>` : ''}
         </div>
         <div class="recommend-body">
