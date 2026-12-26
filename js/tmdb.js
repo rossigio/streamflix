@@ -226,6 +226,7 @@
     getPerson,
     searchMulti: (query, page = 1, signal = undefined) =>
       request('/search/multi', { query, page, include_adult: 'false' }, { ttl: DEFAULT_TTL, signal }),
-    discover: (type, params = {}) => request(`/discover/${type}`, params, DEFAULT_TTL)
+    discover: (type, params = {}) => request(`/discover/${type}`, params, DEFAULT_TTL),
+    getWatchProviders: (type, id) => request(`/${type}/${id}/watch/providers`, {}, DEFAULT_TTL)
   };
 })(window);

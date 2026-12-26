@@ -2016,13 +2016,37 @@
 
     await Promise.all(tasks);
 
-    return items
+    const ranked = items
       .map((it) => {
         const match = St.computeMatch(it);
         const jitter = Math.random() * (moodKey === 'sorprendimi' ? 28 : 14);
         return Object.assign(it, { _match: match, _score: match + jitter });
       })
       .sort((a, b) => b._score - a._score);
+
+    // Italy availability + Italian language check before recommending.
+    const checked = ranked.slice(0, 24);
+    await Promise.all(checked.map(async (it) => {
+      try {
+        const data = await Api.getWatchProviders(it.type, it.id);
+        const itProviders = data?.results?.IT || null;
+        const flat = [...(itProviders?.flatrate || []), ...(itProviders?.free || []), ...(itProviders?.ads || [])];
+        const rentBuy = [...(itProviders?.rent || []), ...(itProviders?.buy || [])];
+        const names = [...flat, ...rentBuy].map((p) => p.provider_name).filter(Boolean);
+        it._providersIT = Array.from(new Set(names)).slice(0, 3);
+        it._availableIT = names.length > 0;
+        it._italianLabel = it.original_language === 'it'
+          ? 'Audio italiano'
+          : (it._availableIT ? 'Italiano da verificare' : 'Non disponibile in Italia');
+        it._score += flat.length ? 60 : rentBuy.length ? 35 : -80;
+        if (it.original_language === 'it') it._score += 25;
+      } catch {
+        it._providersIT = [];
+        it._availableIT = false;
+        it._italianLabel = 'Italiano da verificare';
+      }
+    }));
+    return [...checked.sort((a, b) => b._score - a._score), ...ranked.slice(24)];
   }
 
   function renderRecommendCards(picks) {
@@ -2053,6 +2077,7 @@
           <div class="recommend-title">${esc(titleOf(item))}</div>
           <div class="recommend-meta">${t === 'tv' ? 'Serie TV' : 'Film'}${year ? ` · ${esc(year)}` : ''}</div>
           <div class="recommend-reason">${esc(item._recReason || '')}</div>
+          <div class="recommend-meta">${item._providersIT?.length ? esc(item._providersIT.join(' · ')) + ' · ' : ''}${esc(item._italianLabel || 'Italiano da verificare')}</div>
           <p class="recommend-overview">${esc(item.overview || 'Trama disponibile nella scheda dettagli.')}</p>
           <div class="recommend-actions">
             <button type="button" class="btn btn-red btn-sm" data-rec-play>▶ Guarda</button>
