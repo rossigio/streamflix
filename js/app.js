@@ -2342,8 +2342,10 @@
       try {
         const snapshot = () => {
           try {
-            const data = St.exportAll();
+            const data = JSON.parse(St.exportAll());
+            delete data.exportedAt;
             delete data.sync;
+            delete data.apiKey;
             return JSON.stringify(data);
           } catch { return ''; }
         };

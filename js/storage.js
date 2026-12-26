@@ -13,6 +13,7 @@
     feedback: {},         // key: "movie_123" -> "like" | "dislike"
     notes: {},            // key: "movie_123" -> string
     followed: {},         // id: "123" -> { id, name, profile_path, role, followedAt }
+    syncMeta: { ratings: {}, feedback: {}, notes: {}, deleted: {} },
     sync: {
       token: '',
       gistId: '',
@@ -41,6 +42,7 @@
     if (!dedicatedSync || typeof dedicatedSync !== 'object') dedicatedSync = {};
     return Object.assign(base, parsed, {
       continueWatching: parsed.continueWatching && typeof parsed.continueWatching === 'object' ? parsed.continueWatching : {},
+      syncMeta: parsed.syncMeta && typeof parsed.syncMeta === 'object' ? Object.assign({ ratings: {}, feedback: {}, notes: {}, deleted: {} }, parsed.syncMeta) : { ratings: {}, feedback: {}, notes: {}, deleted: {} },
       sync: Object.assign(base.sync,
         parsed.sync && typeof parsed.sync === 'object' ? parsed.sync : {},
         dedicatedSync)
@@ -56,6 +58,15 @@
       onChangeHandler();
     }
   }
+
+  function meta() {
+    if (!state.syncMeta || typeof state.syncMeta !== 'object') state.syncMeta = { ratings: {}, feedback: {}, notes: {}, deleted: {} };
+    for (const k of ['ratings','feedback','notes','deleted']) if (!state.syncMeta[k]) state.syncMeta[k] = {};
+    return state.syncMeta;
+  }
+  function touchScalar(kind, key) { meta()[kind][key] = Date.now(); }
+  function tombstone(kind, key) { meta().deleted[`${kind}:${key}`] = Date.now(); }
+  function clearTombstone(kind, key) { delete meta().deleted[`${kind}:${key}`]; }
 
   function itemKey(id, type) {
     return `${type === 'tv' ? 'tv' : 'movie'}_${Number(id)}`;
@@ -90,9 +101,11 @@
     const k = itemKey(c.id, c.type);
     if (state.watched[k]) {
       delete state.watched[k];
+      tombstone('watched', k);
       save();
       return false;
     }
+    clearTombstone('watched', k);
     state.watched[k] = Object.assign(c, { watchedAt: Date.now() });
     // Automatically remove from "Da vedere" when marked as watched
     if (state.watchlist[k]) delete state.watchlist[k];
@@ -114,6 +127,7 @@
     const t = entry.type === 'tv' ? 'tv' : 'movie';
     const k = itemKey(id, t);
     const prev = state.continueWatching[k] || {};
+    clearTombstone('continueWatching', k);
     state.continueWatching[k] = Object.assign(prev, compactItem(Object.assign({}, entry, { id, type: t }), t), {
       season: Number(entry.season) || prev.season || 1,
       episode: Number(entry.episode) || prev.episode || 1,
@@ -130,6 +144,7 @@
     const k = itemKey(id, type);
     if (state.continueWatching && state.continueWatching[k]) {
       delete state.continueWatching[k];
+      tombstone('continueWatching', k);
       save();
       return true;
     }
@@ -145,9 +160,11 @@
     const k = itemKey(c.id, c.type);
     if (state.watchlist[k]) {
       delete state.watchlist[k];
+      tombstone('watchlist', k);
       save();
       return false;
     }
+    clearTombstone('watchlist', k);
     state.watchlist[k] = Object.assign(c, { addedAt: Date.now() });
     save();
     return true;
@@ -166,9 +183,12 @@
     const c = compactItem(item, type);
     const k = itemKey(c.id, c.type);
     const s = Number(score);
+    touchScalar('ratings', k);
     if (!s || s < 1) {
       delete state.ratings[k];
+      tombstone('ratings', k);
     } else {
+      clearTombstone('ratings', k);
       state.ratings[k] = Math.min(10, Math.round(s));
       // Rating a title also marks it as watched if not already
       if (!state.watched[k]) {
@@ -187,8 +207,9 @@
   function setFeedback(item, type, value) {
     const c = compactItem(item, type);
     const k = itemKey(c.id, c.type);
-    if (!value) delete state.feedback[k];
-    else state.feedback[k] = value;
+    touchScalar('feedback', k);
+    if (!value) { delete state.feedback[k]; tombstone('feedback', k); }
+    else { clearTombstone('feedback', k); state.feedback[k] = value; }
     save();
     return state.feedback[k] || null;
   }
@@ -200,8 +221,9 @@
   function setNote(id, type, text) {
     const k = itemKey(id, type);
     const trimmed = String(text || '').trim();
-    if (!trimmed) delete state.notes[k];
-    else state.notes[k] = trimmed;
+    touchScalar('notes', k);
+    if (!trimmed) { delete state.notes[k]; tombstone('notes', k); }
+    else { clearTombstone('notes', k); state.notes[k] = trimmed; }
     save();
   }
 
@@ -213,9 +235,11 @@
     const id = String(person.id);
     if (state.followed[id]) {
       delete state.followed[id];
+      tombstone('followed', id);
       save();
       return false;
     }
+    clearTombstone('followed', id);
     state.followed[id] = {
       id: Number(person.id),
       name: person.name || 'Sconosciuto',
@@ -252,10 +276,12 @@
       watched: parsed.watched && typeof parsed.watched === 'object' ? parsed.watched : {},
       watchlist: parsed.watchlist && typeof parsed.watchlist === 'object' ? parsed.watchlist : {},
       continueWatching: parsed.continueWatching && typeof parsed.continueWatching === 'object' ? parsed.continueWatching : {},
+      syncMeta: parsed.syncMeta && typeof parsed.syncMeta === 'object' ? Object.assign({ ratings: {}, feedback: {}, notes: {}, deleted: {} }, parsed.syncMeta) : { ratings: {}, feedback: {}, notes: {}, deleted: {} },
       ratings: parsed.ratings && typeof parsed.ratings === 'object' ? parsed.ratings : {},
       feedback: parsed.feedback && typeof parsed.feedback === 'object' ? parsed.feedback : {},
       notes: parsed.notes && typeof parsed.notes === 'object' ? parsed.notes : {},
       followed: parsed.followed && typeof parsed.followed === 'object' ? parsed.followed : {},
+      syncMeta: parsed.syncMeta && typeof parsed.syncMeta === 'object' ? parsed.syncMeta : { ratings: {}, feedback: {}, notes: {}, deleted: {} },
       sync: Object.assign(defaultState().sync, state.sync)
     });
     save();
@@ -280,7 +306,7 @@
     for (const [k, item] of Object.entries(source || {})) {
       if (!item || typeof item !== 'object') continue;
       const prev = out[k];
-      if (!prev || (Number(item[tsField]) || 0) >= (Number(prev[tsField]) || 0)) {
+      if (!prev || (Number(item[tsField]) || 0) > (Number(prev[tsField]) || 0)) {
         out[k] = Object.assign({}, prev || {}, item);
       }
     }
@@ -297,9 +323,37 @@
       state.watchlist = mergeTimestampedMap(state.watchlist, tr.watchlist, 'addedAt');
       state.continueWatching = mergeTimestampedMap(state.continueWatching, tr.continueWatching, 'updatedAt');
       state.followed = mergeTimestampedMap(state.followed, tr.followed, 'followedAt');
-      state.ratings = Object.assign({}, state.ratings, tr.ratings || {});
-      state.feedback = Object.assign({}, state.feedback, tr.feedback || {});
-      state.notes = Object.assign({}, state.notes, tr.notes || {});
+      const remoteMeta = tr.syncMeta && typeof tr.syncMeta === 'object' ? tr.syncMeta : {};
+      for (const [kind, map] of [['ratings', tr.ratings], ['feedback', tr.feedback], ['notes', tr.notes]]) {
+        for (const [k, v] of Object.entries(map || {})) {
+          const remoteTs = Number(remoteMeta[kind]?.[k]) || 0;
+          const localTs = Number(meta()[kind][k]) || 0;
+          if (remoteTs > localTs) {
+            state[kind][k] = v;
+            meta()[kind][k] = remoteTs;
+            clearTombstone(kind, k);
+          }
+        }
+        for (const [k, ts] of Object.entries(meta()[kind])) {
+          if (!(k in (map || {})) && (Number(remoteMeta[kind]?.[k]) || 0) > (Number(ts) || 0)) {
+            delete state[kind][k];
+            meta()[kind][k] = Number(remoteMeta[kind][k]);
+          }
+        }
+      }
+      for (const [compound, ts] of Object.entries(remoteMeta.deleted || {})) {
+        const localTs = Number(meta().deleted[compound]) || 0;
+        if ((Number(ts) || 0) > localTs) meta().deleted[compound] = Number(ts);
+      }
+      for (const [compound, ts] of Object.entries(meta().deleted)) {
+        const sep = compound.indexOf(':');
+        const kind = compound.slice(0, sep);
+        const key = compound.slice(sep + 1);
+        const map = state[kind];
+        if (!map || !map[key]) continue;
+        const itemTs = Number(map[key].watchedAt || map[key].addedAt || map[key].updatedAt || map[key].followedAt || meta()[kind]?.[key]) || 0;
+        if ((Number(ts) || 0) >= itemTs) delete map[key];
+      }
     }
 
     // 2. Also merge StreamFlix Desktop/Browser profilesState (so PC .exe and Tracker stay 100% synced!)
@@ -313,7 +367,7 @@
         const c = compactItem(f, f.type);
         const k = itemKey(c.id, c.type);
         const prev = state.watched[k];
-        if (!prev || (Number(f.finishedAt) || 0) >= (Number(prev.watchedAt) || 0)) {
+        if (!prev || (Number(f.finishedAt) || 0) > (Number(prev.watchedAt) || 0)) {
           state.watched[k] = Object.assign(prev || {}, c, { watchedAt: Number(f.finishedAt) || Date.now() });
         }
       }
@@ -322,7 +376,7 @@
         const c = compactItem(m, m.type);
         const k = itemKey(c.id, c.type);
         const prev = state.watchlist[k];
-        if (!prev || (Number(m.addedAt) || 0) >= (Number(prev.addedAt) || 0)) {
+        if (!prev || (Number(m.addedAt) || 0) > (Number(prev.addedAt) || 0)) {
           state.watchlist[k] = Object.assign(prev || {}, c, { addedAt: Number(m.addedAt) || Date.now() });
         }
       }
@@ -337,7 +391,7 @@
         const k = itemKey(c.id, c.type);
         const prev = state.continueWatching[k];
         const ts = Number(h.updatedAt) || 0;
-        if (!prev || ts >= (Number(prev.updatedAt) || 0)) {
+        if (!prev || ts > (Number(prev.updatedAt) || 0)) {
           state.continueWatching[k] = Object.assign(prev || {}, c, {
             season: Number(h.season) || 1,
             episode: Number(h.episode) || 1,
@@ -357,7 +411,7 @@
         if (!p || !p.id) continue;
         const id = String(p.id);
         const prev = state.followed[id];
-        if (!prev || (Number(p.followedAt) || 0) >= (Number(prev.followedAt) || 0)) {
+        if (!prev || (Number(p.followedAt) || 0) > (Number(prev.followedAt) || 0)) {
           state.followed[id] = {
             id: Number(p.id),
             name: p.name || 'Sconosciuto',
@@ -385,7 +439,8 @@
       ratings: state.ratings,
       feedback: state.feedback,
       notes: state.notes,
-      followed: state.followed
+      followed: state.followed,
+      syncMeta: meta()
     };
 
     // Keep Desktop/Browser profilesState in sync too (non-destructive merge into active profile)
@@ -557,6 +612,14 @@
       try { remoteObj = await fetchRemoteGist(); } catch {}
     }
     const payload = buildUpdatedPayload(remoteObj);
+    const stable = (v) => Array.isArray(v) ? `[${v.map(stable).join(',')}]`
+      : v && typeof v === 'object'
+        ? `{${Object.keys(v).filter((k) => k !== 'syncedAt').sort().map((k) => `${JSON.stringify(k)}:${stable(v[k])}`).join(',')}}`
+        : JSON.stringify(v);
+    if (remoteObj && gistId && stable(payload) === stable(remoteObj)) {
+      setSyncConfig({ lastAt: Date.now() });
+      return { gistId, lastAt: state.sync.lastAt, unchanged: true };
+    }
     const url = gistId ? `https://api.github.com/gists/${encodeURIComponent(gistId)}` : 'https://api.github.com/gists';
     const resp = await fetch(url, {
       method: gistId ? 'PATCH' : 'POST',
