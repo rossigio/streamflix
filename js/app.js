@@ -2366,7 +2366,7 @@
     $('calendar-refresh')?.addEventListener('click', () => renderCalendar(true));
 
     // Modals close
-    $('btn-close-detail').addEventListener('click', closeDetail);
+    $('modal-detail')?.appendChild($('btn-close-detail')); $('btn-close-detail').addEventListener('click', closeDetail);
     $('modal-detail').addEventListener('click', (e) => { if (e.target === $('modal-detail')) closeDetail(); });
     $('btn-close-person').addEventListener('click', closePerson);
     $('modal-person').addEventListener('click', (e) => { if (e.target === $('modal-person')) closePerson(); });
