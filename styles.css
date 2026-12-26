@@ -1998,3 +1998,51 @@ body.player-open { overflow: hidden; }
   }
   .continue-time-footer .btn { min-width: 0; width: 100%; white-space: normal; }
 }
+
+/* Home mobile: no truncated hero or horizontal page overflow. */
+@media (max-width: 720px) {
+  html, body, .main, .view { max-width: 100%; overflow-x: hidden; }
+  .main { width: 100%; padding-inline: 12px; }
+  .hero {
+    width: 100%;
+    max-width: 100%;
+    min-height: 0;
+    margin: 10px 0 22px;
+  }
+  .hero-content {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    padding: 20px 16px;
+  }
+  .hero-logo { max-width: min(240px, 72vw); height: auto; }
+  .hero-title, .hero-overview { max-width: 100%; overflow-wrap: anywhere; }
+  .hero-overview {
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .hero-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    width: 100%;
+  }
+  .hero-actions .btn {
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    height: auto;
+    padding: 10px 12px;
+    white-space: normal;
+    text-align: center;
+  }
+  .row-section { max-width: 100%; min-width: 0; }
+  .row-track.continue-track {
+    max-width: 100%;
+    padding-right: 12px;
+    scroll-padding-right: 12px;
+  }
+  .continue-card { min-width: 0; }
+}
