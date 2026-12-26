@@ -2355,7 +2355,7 @@
       runExplore(1);
     });
 
-    document.querySelectorAll('#watched-group-toggle [data-group-mode]').forEach(b=>{b.classList.toggle('active',b.dataset.groupMode===watchedGroupMode);b.addEventListener('click',()=>{watchedGroupMode=b.dataset.groupMode;localStorage.setItem('sf_watched_group_mode',watchedGroupMode);document.querySelectorAll('#watched-group-toggle [data-group-mode]').forEach(x=>x.classList.toggle('active',x===b));$('watched-sagas-wrap')?.classList.toggle('hidden',watchedGroupMode!=='grouped');renderWatched();});}); $('watched-filter-type').addEventListener('change', renderWatched);
+    document.querySelectorAll('.modal-overlay > .modal-box > .modal-close').forEach(btn=>btn.closest('.modal-overlay').appendChild(btn)); document.querySelectorAll('#watched-group-toggle [data-group-mode]').forEach(b=>{b.classList.toggle('active',b.dataset.groupMode===watchedGroupMode);b.addEventListener('click',()=>{watchedGroupMode=b.dataset.groupMode;localStorage.setItem('sf_watched_group_mode',watchedGroupMode);document.querySelectorAll('.modal-overlay > .modal-box > .modal-close').forEach(btn=>btn.closest('.modal-overlay').appendChild(btn)); document.querySelectorAll('#watched-group-toggle [data-group-mode]').forEach(x=>x.classList.toggle('active',x===b));$('watched-sagas-wrap')?.classList.toggle('hidden',watchedGroupMode!=='grouped');renderWatched();});}); $('watched-filter-type').addEventListener('change', renderWatched);
     $('watched-search')?.addEventListener('input', renderWatched);
     $('watched-filter-status')?.addEventListener('change', renderWatched);
     $('watched-sort').addEventListener('change', renderWatched);
