@@ -2189,3 +2189,14 @@ input, select, textarea { font-size: 16px; }
 .bottom-nav .bottom-nav-btn.active { color:#fff !important; }
 body.modal-open .bottom-nav { visibility:hidden; }
 .modal-overlay { padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
+
+@media (max-width: 900px) {
+  .navbar { display:grid !important; grid-template-columns:auto 1fr; align-items:center; }
+  .nav-left { grid-column:1; position:static !important; }
+  .nav-right { grid-column:2; justify-self:end; margin-left:auto !important; position:static !important; }
+  .nav-right > *, .search-expand { position:static !important; }
+  .header-shortcut { position:relative !important; }
+  #view-explore.active { display:flex; flex-direction:column; }
+  #explore-grid { order:5; }
+  .load-more-wrap { order:6; }
+}
