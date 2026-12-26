@@ -2236,3 +2236,8 @@ body.modal-open .bottom-nav,body.modal-open .onboarding-banner{display:none!impo
 .saga-group-card summary{min-height:64px}
 .saga-group-parts{margin-top:10px}
 @media(max-width:640px){.modal-detail-box{border-radius:16px}.detail-hero{min-height:210px}.detail-body{padding:16px 14px 28px}.incomplete-saga-poster{width:46px}}
+
+.modal-overlay{height:100dvh!important;max-height:100dvh!important;background:rgba(0,0,0,.96)!important;padding-top:calc(64px + env(safe-area-inset-top))!important}
+.modal-box{margin-bottom:calc(24px + env(safe-area-inset-bottom))}
+.modal-close{top:calc(10px + env(safe-area-inset-top))!important}
+#modal-recommend .modal-box,#modal-settings .modal-box{margin-top:0!important}
