@@ -2062,3 +2062,19 @@ body.player-open { overflow: hidden; }
 
 body.is-searching #btn-open-settings { visibility: hidden !important; }
 #modal-person .modal-box { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+
+/* PWA iOS safe areas + episode state */
+.navbar { padding-top: env(safe-area-inset-top); }
+.bottom-nav { padding-bottom: env(safe-area-inset-bottom); }
+.episode-row.is-current-episode { outline: 2px solid #e50914; border-radius: 12px; }
+.episode-row.is-watched-episode { opacity: .72; }
+.episode-actions { display: flex; flex-direction: column; gap: 8px; }
+@media (display-mode: standalone) and (max-width: 720px) {
+  .navbar { min-height: calc(56px + env(safe-area-inset-top)); }
+  .search-expand.is-open { top: calc(56px + env(safe-area-inset-top)); }
+  .hero { margin-top: 8px; }
+  .hero-content { padding: 16px; }
+  .hero-overview { -webkit-line-clamp: 2; }
+  .hero-actions .btn { min-height: 40px; padding: 8px 12px; }
+  .mobile-quick-strip { padding-inline: 12px; scroll-padding-inline: 12px; }
+}
