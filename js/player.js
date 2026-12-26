@@ -657,7 +657,7 @@
       this.timeTimer = setInterval(() => {
         if ((!this.isOpen() && !this.externalActive) || !this.currentMedia || this.externalPaused) return;
         this.syncElapsedClock(true);
-      }, 5000);
+      }, 15000); // save progress every 15s, not continuously
     }
 
     stopTracking() {

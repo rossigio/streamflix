@@ -201,6 +201,7 @@
     for (const item of items.slice(0, 16)) {
       const card = document.createElement('article');
       card.className = 'card continue-card';
+      card.dataset.continueKey = `${item.type}:${item.id}`;
       const poster = Api.imgUrl(item.backdrop_path || item.poster_path, 'w500');
       const pct = Math.min(100, Math.max(0, Number(item.progress) || 0));
       const ep = item.type === 'tv' ? `S${item.season || 1}:E${item.episode || 1} · ` : '';
@@ -449,9 +450,40 @@
     const rowsEl = $('home-rows');
     if (!rowsEl) return;
     const old = $('home-continue-row');
+    const items = St.getContinueWatching().slice(0, 16);
+    const oldTrack = old?.querySelector('.continue-track');
+    const scrollLeft = oldTrack?.scrollLeft || 0;
+    const oldKeys = oldTrack
+      ? Array.from(oldTrack.children).map((c) => c.dataset.continueKey)
+      : [];
+    const newKeys = items.map((item) => `${item.type}:${item.id}`);
+    // Same cards in same order: update time/progress in place, never rebuild.
+    if (old && oldKeys.length === newKeys.length && oldKeys.every((k, i) => k === newKeys[i])) {
+      items.forEach((item, i) => {
+        const card = oldTrack.children[i];
+        const pct = Math.min(100, Math.max(0, Number(item.progress) || 0));
+        const ep = item.type === 'tv' ? `S${item.season || 1}:E${item.episode || 1} · ` : '';
+        const timeLabel = item.currentTime > 10
+          ? `${ep}${formatClock(item.currentTime)}`
+          : (item.type === 'tv' ? `S${item.season || 1}:E${item.episode || 1}` : 'In corso');
+        const badge = card.querySelector('.continue-time-badge');
+        if (badge && badge.textContent !== timeLabel) badge.textContent = timeLabel;
+        const fill = card.querySelector('.continue-progress-fill');
+        if (fill) fill.style.width = `${pct}%`;
+        const meta = card.querySelector('.card-sub > span');
+        const metaText = `${item.type === 'tv' ? 'Serie TV' : 'Film'}${pct > 0 ? ` · ${pct}%` : ''}`;
+        if (meta && meta.textContent !== metaText) meta.textContent = metaText;
+      });
+      oldTrack.scrollLeft = scrollLeft;
+      return;
+    }
     if (old) old.remove();
     const row = renderContinueRow();
-    if (row) rowsEl.prepend(row);
+    if (row) {
+      rowsEl.prepend(row);
+      const track = row.querySelector('.continue-track');
+      if (track) track.scrollLeft = scrollLeft;
+    }
   }
 
   function buildSkeletonHtml(rows = 2) {
@@ -2334,7 +2366,7 @@
       clearTimeout(autoSyncTimer);
       autoSyncTimer = setTimeout(runRealtimeSync, 800);
     });
-    setInterval(runRealtimeSync, 5000);
+    setInterval(runRealtimeSync, 120000); // sync check every 2 minutes
     window.addEventListener('focus', runRealtimeSync);
     window.addEventListener('online', runRealtimeSync);
     document.addEventListener('visibilitychange', () => {
