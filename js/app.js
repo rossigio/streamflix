@@ -2290,6 +2290,11 @@
       exploreState.controller?.abort();
       document.body.classList.remove('is-searching');
       if (searchInput) { searchInput.value = ''; searchInput.blur(); }
+      $('explore-saga-wrap')?.classList.add('hidden');
+      if ($('explore-saga-grid')) $('explore-saga-grid').innerHTML = '';
+      $('explore-people-wrap')?.classList.add('hidden');
+      if ($('explore-people-grid')) $('explore-people-grid').innerHTML = '';
+      if ($('explore-grid')) $('explore-grid').innerHTML = '';
       if (activeView !== 'explore') switchView('explore');
       runExplore(1);
       document.querySelector('.main')?.scrollTo({ top: 0, behavior: 'smooth' });
