@@ -2139,3 +2139,8 @@ details.genre-stats summary::-webkit-details-marker { display: none; }
 details.genre-stats summary::after { content: "▾"; color: #ff6b35; }
 details.genre-stats[open] summary::after { content: "▴"; }
 details.genre-stats #genre-stats-bars { margin-top: 14px; }
+
+.saga-group-card summary { display:flex; gap:12px; align-items:center; cursor:pointer; list-style:none; }
+.saga-group-card summary::-webkit-details-marker { display:none; }
+.saga-group-parts { display:grid; gap:8px; margin-top:12px; }
+.saga-group-part { text-align:left; padding:10px 12px; border-radius:10px; border:1px solid rgba(255,255,255,.12); background:rgba(255,255,255,.05); color:inherit; }
