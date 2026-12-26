@@ -852,7 +852,7 @@
       if (q) {
         $('explore-title').textContent = `Risultati per "${q}"`;
         $('explore-subtitle').textContent = 'Film, serie TV, attori e registi.';
-        res = await Api.searchMulti(q, page, exploreState.controller?.signal);
+        res = await Api.searchMulti(q.replace(/\b(19|20)\d{2}\b/g, '').trim() || q, page, exploreState.controller?.signal);
         if (token !== exploreState.token) return;
         res = Object.assign({}, res, { results: rankSearchResults(res.results, q).filter((x) => x.media_type === 'person' || normalizeSearchText(q).split(/\s+/).filter((t) => !/^\d{4}$/.test(t)).every((t) => normalizeSearchText(titleOf(x) + ' ' + (x.original_title || x.original_name || '')).includes(t)) || normalizeSearchText(x.original_title || x.original_name || '').includes(normalizeSearchText(q))) });
         const people = (res.results || []).filter((x) => x.media_type === 'person');
@@ -1412,7 +1412,7 @@
       side.innerHTML = '';
       const genres = (data.genres || []).map((g) => g.name).join(', ');
       if (genres) side.innerHTML += `<div class="detail-side-row"><span>Generi: </span>${esc(genres)}</div>`;
-      if (data.status) side.innerHTML += `<div class="detail-side-row"><span>Stato: </span>${esc(data.status)}</div>`;
+      if (data.status) side.innerHTML += `<div class="detail-side-row"><span>Stato: </span>${esc({Released:'Uscito',Ended:'Conclusa','Returning Series':'In corso','In Production':'In produzione',Canceled:'Cancellata'}[data.status] || data.status)}</div>`;
 
       const appendPersonGroup = (label, list) => {
         if (!list.length) return;
