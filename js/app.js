@@ -2487,6 +2487,26 @@
       St.setSyncConfig({ auto: e.target.checked });
       toast(e.target.checked ? 'Auto-sync cloud attivato' : 'Auto-sync cloud disattivato');
     });
+
+    $('btn-github-oauth')?.addEventListener('click', async () => {
+      const status=$('github-oauth-status'); const clientId='Ov23li99iHtTPWT5SBdr';
+      try{
+        status.textContent='Richiesta codice GitHub…';
+        const dc=await fetch('https://github.com/login/device/code',{method:'POST',headers:{Accept:'application/json','Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({client_id:clientId,scope:'gist'})});
+        const d=await dc.json(); if(!d.device_code) throw new Error(d.error_description||'Device flow non disponibile');
+        status.innerHTML=`Apri <a href="${d.verification_uri}" target="_blank" rel="noopener">github.com/login/device</a> e inserisci <strong>${d.user_code}</strong>`;
+        window.open(d.verification_uri,'_blank','noopener');
+        const interval=Math.max(5,Number(d.interval)||5)*1000; const deadline=Date.now()+(Number(d.expires_in)||900)*1000;
+        while(Date.now()<deadline){
+          await new Promise(res=>setTimeout(res,interval));
+          const tr=await fetch('https://github.com/login/oauth/access_token',{method:'POST',headers:{Accept:'application/json','Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({client_id:clientId,device_code:d.device_code,grant_type:'urn:ietf:params:oauth:grant-type:device_code'})});
+          const t=await tr.json();
+          if(t.access_token){St.setSyncConfig({token:t.access_token,auto:true});$('sync-github-token').value=t.access_token;$('sync-auto-toggle').checked=true;status.textContent='GitHub collegato. Sincronizzazione…';await St.cloudSyncNow();refreshAllViewsAfterSync();syncStatusUI();status.textContent='GitHub collegato e sincronizzato.';toast('GitHub collegato e sincronizzato');return;}
+          if(t.error && t.error!=='authorization_pending' && t.error!=='slow_down') throw new Error(t.error_description||t.error);
+        }
+        throw new Error('Codice GitHub scaduto, riprova.');
+      }catch(err){status.textContent='Login GitHub non riuscito: '+(err.message||err);toast('Login GitHub non riuscito');}
+    });
     $('btn-sync-cloud-push')?.addEventListener('click', async () => {
       saveSyncInputs();
       try {
