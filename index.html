@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://api.themoviedb.org" crossorigin />
   <link rel="preconnect" href="https://image.tmdb.org" crossorigin />
   <link rel="manifest" href="manifest.json" />
-  <link rel="stylesheet" href="styles.css?v=38" />
+  <link rel="stylesheet" href="styles.css?v=39" />
 </head>
 <body>
   <header class="navbar" id="navbar">
@@ -425,7 +425,7 @@
     <div class="modal-box modal-settings-box">
       <button type="button" class="modal-close" id="btn-close-settings" aria-label="Chiudi">&times;</button>
       <div class="settings-inner">
-        <h2>Backup e impostazioni</h2><p class="muted small">Versione app v38</p>
+        <h2>Backup e impostazioni</h2><p class="muted small">Versione app v39</p>
         <p class="muted">Tutti i tuoi film visti, voti e persone seguite sono salvati nel browser (<code>localStorage</code>).</p>
 
         <div class="settings-group">
@@ -454,7 +454,7 @@
             <span id="sync-status-badge" class="sync-badge">Solo locale</span>
           </div>
           <p class="muted small">Sincronizza film/serie visti, Da vedere, voti, persone e <strong>Continua a riprodurre</strong> con tutti i tuoi dispositivi (compatibile anche con StreamFlix Desktop). Token e Gist ID restano salvati in questo browser, anche chiudendo e riaprendo la pagina.</p>
-          <button type="button" id="btn-github-oauth" class="btn btn-red btn-sm">Accedi con GitHub</button><p id="github-oauth-status" class="muted small"></p><input id="sync-github-token" class="input" type="password" placeholder="GitHub Token (permesso gist)" autocomplete="off" />
+          <input id="sync-github-token" class="input" type="password" placeholder="GitHub Token (permesso gist)" autocomplete="off" />
           <input id="sync-gist-id" class="input" type="text" placeholder="Gist ID (vuoto al primo invio per crearlo in automatico)" autocomplete="off" />
           <label class="sync-toggle-row">
             <input type="checkbox" id="sync-auto-toggle" />
@@ -614,10 +614,10 @@
     </button>
   </nav>
 
-  <script src="js/storage.js?v=38" defer></script>
-  <script src="js/tmdb.js?v=38" defer></script>
-  <script src="js/player.js?v=38" defer></script>
-  <script src="js/app.js?v=38" defer></script>
+  <script src="js/storage.js?v=39" defer></script>
+  <script src="js/tmdb.js?v=39" defer></script>
+  <script src="js/player.js?v=39" defer></script>
+  <script src="js/app.js?v=39" defer></script>
   <script>
     if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) {
       window.addEventListener('load', () => {
