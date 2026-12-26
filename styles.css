@@ -2249,3 +2249,5 @@ body.modal-open .bottom-nav,body.modal-open .onboarding-banner{display:none!impo
 
 .modal-overlay{overflow:hidden!important;align-items:stretch!important}
 .modal-box{max-height:100%!important;overflow-y:auto!important;overscroll-behavior:contain}
+
+@media(hover:none),(max-width:900px){.card-quick-actions{display:flex!important;opacity:1!important;transform:none!important;pointer-events:auto!important}.card-qa-btn{width:38px;height:38px;font-size:16px}}
