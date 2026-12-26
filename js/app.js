@@ -852,7 +852,7 @@
         $('explore-subtitle').textContent = 'Film, serie TV, attori e registi.';
         res = await Api.searchMulti(q, page, exploreState.controller?.signal);
         if (token !== exploreState.token) return;
-        res = Object.assign({}, res, { results: rankSearchResults(res.results, q) });
+        res = Object.assign({}, res, { results: rankSearchResults(res.results, q).filter((x) => x.media_type === 'person' || normalizeSearchText(titleOf(x)).includes(normalizeSearchText(q)) || normalizeSearchText(x.original_title || x.original_name || '').includes(normalizeSearchText(q))) });
         const people = (res.results || []).filter((x) => x.media_type === 'person');
         if (page === 1 && people.length) {
           peopleWrap.classList.remove('hidden');
