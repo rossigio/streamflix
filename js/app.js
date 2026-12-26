@@ -2308,8 +2308,21 @@
       if (!cfg.auto || !cfg.token || syncInFlight || document.hidden) return;
       syncInFlight = true;
       try {
+        const snapshot = () => {
+          try {
+            const data = St.exportAll();
+            delete data.sync;
+            return JSON.stringify(data);
+          } catch { return ''; }
+        };
+        const before = snapshot();
         await St.cloudSyncNow();
-        refreshAllViewsAfterSync();
+        const changed = snapshot() !== before;
+        const busy = document.querySelector('.modal-overlay:not(.hidden), #sf-continue-time-modal')
+          || window.SFPlayer?.externalActive;
+        // Re-render only when remote data really changed and the user is not
+        // interacting: polling must never rebuild Continua a riprodurre.
+        if (changed && !busy) refreshAllViewsAfterSync();
         syncStatusUI();
       } catch {} finally {
         syncInFlight = false;
