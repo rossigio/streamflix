@@ -2059,3 +2059,6 @@ body.player-open { overflow: hidden; }
   body.is-searching .section-head { padding: 10px 0 8px; }
   body.is-searching .section-head h1 { font-size: 20px; }
 }
+
+body.is-searching #btn-open-settings { visibility: hidden !important; }
+#modal-person .modal-box { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
