@@ -171,7 +171,6 @@
       save();
       return false;
     }
-    if (state.watched[k] || state.continueWatching[k]) return false;
     clearTombstone('watchlist', k);
     state.watchlist[k] = Object.assign(c, { addedAt: Date.now() });
     save();
