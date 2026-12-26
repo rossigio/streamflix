@@ -2257,3 +2257,5 @@ body.modal-open .bottom-nav,body.modal-open .onboarding-banner{display:none!impo
 .btn-active{background:#46d369!important;color:#07130b!important;border-color:#46d369!important;font-weight:900!important;box-shadow:0 0 0 2px rgba(70,211,105,.35),0 6px 18px rgba(70,211,105,.25)!important}
 .btn:active{transform:scale(.96)}
 .person-photo{position:relative;overflow:hidden}.person-photo .person-initials{position:absolute;inset:auto 8px 8px auto;background:rgba(0,0,0,.75);color:#fff;border-radius:999px;padding:4px 8px;font-weight:900}
+
+.progress-series-card{display:flex;gap:14px;background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:12px;margin:10px 0}.progress-series-card img{width:74px;aspect-ratio:2/3;object-fit:cover;border-radius:10px}.progress-main{flex:1;min-width:0}.progress-bar{height:9px;background:rgba(255,255,255,.12);border-radius:999px;overflow:hidden;margin:6px 0}.progress-fill{height:100%;background:#46d369;border-radius:999px}.progress-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
