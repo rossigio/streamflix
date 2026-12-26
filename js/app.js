@@ -1060,7 +1060,7 @@
         `</summary>` +
         `<div class="saga-group-parts">${s.parts.map((p, i) => { const watched=St.isWatched(p.id,'movie'); const isNext=s.next && Number(s.next.id)===Number(p.id); const state=watched?'Visto':isNext?'Prossimo':'Da vedere'; return `<button type="button" class="saga-group-part ${watched?'is-watched':''} ${isNext?'is-next':''}" data-part-id="${p.id}">${p.poster_path?`<img src="${esc(Api.imgUrl(p.poster_path,'w185'))}" alt="" loading="lazy" />`:''}<span class="saga-part-main"><span class="saga-part-title">${i+1}. ${esc(titleOf(p))}</span><span class="saga-part-meta">${esc(yearOf(p)||'In arrivo')} · ${state}</span></span><span class="saga-part-state">${watched?'✓ Visto':isNext?'▶ Prossimo':'○ Da vedere'}</span></button>`; }).join('')}</div>`;
       card.querySelectorAll('[data-part-id]').forEach((btn) => {
-        btn.addEventListener('click', () => {
+        btn.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation();
           const part = s.parts.find((p) => Number(p.id) === Number(btn.dataset.partId));
           if (part) openDetail(part, 'movie');
         });
@@ -2249,7 +2249,7 @@
     });
     $('btn-mqs-recommend')?.addEventListener('click', openRecommend);
     document.querySelectorAll('.header-shortcut[data-view]').forEach((btn) => btn.addEventListener('click', () => switchView(btn.dataset.view)));
-    document.querySelectorAll('#watched-type-toggle .watched-type-btn').forEach((btn) => btn.addEventListener('click', () => {
+    document.querySelectorAll('#watched-type-toggle .watched-type-btn').forEach((btn) => btn.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation();
       document.querySelectorAll('#watched-type-toggle .watched-type-btn').forEach((b) => b.classList.toggle('active', b === btn));
       $('watched-filter-type').value = btn.dataset.typeFilter;
       renderWatched();
