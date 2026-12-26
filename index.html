@@ -30,6 +30,8 @@
 
     <div class="nav-right">
       <button type="button" class="btn btn-recommend" id="btn-open-recommend" title="Consiglia film o serie TV per stasera">🎲 Consiglia film</button>
+      <button type="button" class="icon-btn header-shortcut" data-view="calendar" title="Calendario" aria-label="Calendario">📅</button>
+      <button type="button" class="icon-btn header-shortcut" data-view="followed" title="Persone" aria-label="Persone">👥<span class="header-badge" id="hcount-followed">0</span></button>
       <div class="search-expand" id="search-expand">
         <button type="button" class="icon-btn search-toggle-btn" id="btn-search-toggle" title="Cerca" aria-label="Apri ricerca" aria-expanded="false">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -151,6 +153,14 @@
           <option value="myrating">Voto mio più alto</option>
           <option value="title">Titolo A-Z</option>
         </select>
+      </div>
+      <div class="watched-chips" id="watched-chips" aria-label="Filtri rapidi visti">
+        <button type="button" class="watched-chip active" data-chip="all">Tutti</button>
+        <button type="button" class="watched-chip" data-chip="movie">Film</button>
+        <button type="button" class="watched-chip" data-chip="tv">Serie</button>
+        <button type="button" class="watched-chip" data-chip="in-progress">In corso</button>
+        <button type="button" class="watched-chip" data-chip="favorites">Preferiti</button>
+        <button type="button" class="watched-chip" data-chip="unrated">Senza voto</button>
       </div>
       <div id="watched-sagas-wrap" class="explore-saga-wrap hidden">
         <div class="detail-section-head">

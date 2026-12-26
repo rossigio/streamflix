@@ -2147,3 +2147,18 @@ details.genre-stats #genre-stats-bars { margin-top: 14px; }
 
 html, body, button, .card, .bottom-nav, .bottom-nav * { touch-action: manipulation; }
 input, select, textarea { font-size: 16px; }
+
+.header-shortcut { position: relative; }
+.header-badge { position:absolute; top:-5px; right:-5px; min-width:18px; height:18px; padding:0 4px; border-radius:999px; background:#e50914; color:#fff; font-size:11px; line-height:18px; text-align:center; }
+.watched-chips { display:flex; gap:8px; overflow-x:auto; padding:4px 2px 12px; scrollbar-width:none; }
+.watched-chips::-webkit-scrollbar { display:none; }
+.watched-chip { flex:0 0 auto; border:1px solid rgba(255,255,255,.16); background:rgba(255,255,255,.06); color:inherit; border-radius:999px; padding:9px 14px; font-weight:700; }
+.watched-chip.active { background:#e50914; border-color:#e50914; color:#fff; }
+@media (max-width: 900px) {
+  .mobile-quick-strip { display:none !important; }
+  #btn-open-recommend { display:none !important; }
+  .navbar { flex-direction:row !important; align-items:center; justify-content:space-between; }
+  .nav-links { display:none !important; }
+  .nav-right { margin-left:auto; }
+  #watched-filter-type, #watched-filter-status { display:none !important; }
+}
