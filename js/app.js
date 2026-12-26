@@ -1985,7 +1985,7 @@
       const k = `${t}_${raw.id}`;
       if (seen.has(k)) return;
       if (St.isWatched(raw.id, t)) return;
-      if (isUnavailable(raw) || St.getFeedback(raw.id, t) === 'dislike') return;
+      if (isUnavailable(raw) || St.getFeedback(raw.id, t) === 'dislike' || St.isNotInterested(raw.id,t) || St.notInterestedPenalty(raw)>=45) return;
       if (!raw.backdrop_path && !raw.poster_path) return;
       seen.add(k);
       items.push(Object.assign({}, raw, {
@@ -2114,7 +2114,7 @@
           <div class="recommend-actions">
             <button type="button" class="btn btn-red btn-sm" data-rec-play>▶ Guarda</button>
             <button type="button" class="btn ${inList ? 'btn-active' : 'btn-ghost'} btn-sm" data-rec-list>${inList ? '✓ In lista' : '+ Da vedere'}</button>
-            <button type="button" class="btn btn-ghost btn-sm" data-rec-info>Info</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-rec-info>Info</button><button type="button" class="btn btn-ghost btn-sm rec-not-interested" data-rec-not>✕ Non mi interessa</button>
           </div>
         </div>
       `;
@@ -2133,6 +2133,7 @@
         toast(added ? 'Aggiunto a Da vedere' : 'Rimosso da Da vedere');
         if (activeView === 'watchlist') renderWatchlist();
       });
+      card.querySelector('[data-rec-not]').addEventListener('click',()=>{const actions=card.querySelector('.recommend-actions');actions.innerHTML='<span class="muted small">Perché?</span>'+[['title','Solo titolo'],['genre','Genere'],['similar','Simili'],['moment','Non ora'],['cancel','Annulla']].map(([v,l])=>`<button type="button" class="btn btn-ghost btn-sm" data-not-reason="${v}">${l}</button>`).join('');actions.querySelectorAll('[data-not-reason]').forEach(b=>b.onclick=()=>{if(b.dataset.notReason==='cancel'){renderRecommendCards(picks);return;}St.setNotInterested(item,t,b.dataset.notReason);recommendState.pool=recommendState.pool.filter(x=>!(Number(x.id)===Number(item.id)&&x.type===t)&&St.notInterestedPenalty(x)<45);toast('Non te lo ripropongo e penalizzo i simili');loadRecommendations(false);});});
       box.appendChild(card);
     }
     if (status) status.textContent = `${picks.length} consigli su ${recommendState.pool.length} trovati`;
@@ -2169,7 +2170,8 @@
   }
 
   // ==================== SETTINGS / BACKUP ====================
-  function openSettings() {
+  function renderNotInterestedSettings(){const box=$('not-interested-list');if(!box)return;const items=St.getNotInterested();box.innerHTML=items.length?items.map(x=>`<div class="not-interested-row"><span>${esc(x.title)} <small class="muted">${esc(x.reason||'')}</small></span><button type="button" class="btn btn-ghost btn-sm" data-restore-not="${x.id}" data-type="${x.type}">Ripristina</button></div>`).join(''):'<p class="muted small">Nessun titolo scartato.</p>';box.querySelectorAll('[data-restore-not]').forEach(b=>b.onclick=()=>{St.removeNotInterested(b.dataset.restoreNot,b.dataset.type);renderNotInterestedSettings();toast('Titolo ripristinato');});}
+  function openSettings() { renderNotInterestedSettings();
     $('setting-api-key').value = St.getApiKey();
     syncStatusUI();
     $('modal-settings').classList.remove('hidden');

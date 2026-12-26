@@ -11,7 +11,7 @@
     watchlist: {},        // key: "movie_123" -> { id, type, title, poster_path, backdrop_path, release_date, vote_average, genre_ids, addedAt }
     continueWatching: {}, // key: "movie_123" -> { id, type, title, poster_path, backdrop_path, season, episode, episodeTitle, currentTime, duration, progress, updatedAt }
     ratings: {},          // key: "movie_123" -> 1..10
-    feedback: {},         // key: "movie_123" -> "like" | "dislike"
+    feedback: {}, notInterested: {},
     notes: {},            // key: "movie_123" -> string
     followed: {},         // id: "123" -> { id, name, profile_path, role, followedAt }
     syncMeta: { ratings: {}, feedback: {}, notes: {}, deleted: {} },
@@ -42,7 +42,7 @@
     } catch { dedicatedSync = {}; }
     if (!dedicatedSync || typeof dedicatedSync !== 'object') dedicatedSync = {};
     return Object.assign(base, parsed, {
-      continueWatching: parsed.continueWatching && typeof parsed.continueWatching === 'object' ? parsed.continueWatching : {},
+      continueWatching: parsed.continueWatching && typeof parsed.continueWatching === 'object' ? parsed.continueWatching : {}, notInterested: parsed.notInterested && typeof parsed.notInterested === 'object' ? parsed.notInterested : {},
       syncMeta: parsed.syncMeta && typeof parsed.syncMeta === 'object' ? Object.assign({ ratings: {}, feedback: {}, notes: {}, deleted: {} }, parsed.syncMeta) : { ratings: {}, feedback: {}, notes: {}, deleted: {} },
       sync: Object.assign(base.sync,
         parsed.sync && typeof parsed.sync === 'object' ? parsed.sync : {},
@@ -182,6 +182,13 @@
     return Object.values(state.watchlist);
   }
 
+
+  const tokens=v=>new Set(String(v||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').split(/[^a-z0-9]+/).filter(x=>x.length>3));
+  function setNotInterested(item,type,reason='title'){const c=compactItem(item,type);const k=itemKey(c.id,c.type);if(!state.notInterested)state.notInterested={};clearTombstone('notInterested',k);state.notInterested[k]=Object.assign(c,{overview:String(item.overview||'').slice(0,600),original_language:item.original_language||'',collectionId:item.belongs_to_collection?.id||item.collectionId||null,reason,updatedAt:Date.now(),expiresAt:reason==='moment'?Date.now()+30*86400000:0});state.feedback[k]='dislike';touchScalar('feedback',k);save();return state.notInterested[k];}
+  function removeNotInterested(id,type){const k=itemKey(id,type);if(state.notInterested?.[k]){delete state.notInterested[k];tombstone('notInterested',k);}if(state.feedback[k]==='dislike'){delete state.feedback[k];tombstone('feedback',k);}save();}
+  function getNotInterested(){return Object.values(state.notInterested||{}).filter(x=>!x.expiresAt||x.expiresAt>Date.now());}
+  function isNotInterested(id,type){const x=state.notInterested?.[itemKey(id,type)];return Boolean(x&&(!x.expiresAt||x.expiresAt>Date.now()));}
+  function notInterestedPenalty(item){const type=item.media_type||item.type||(item.first_air_date?'tv':'movie');if(isNotInterested(item.id,type)||getFeedback(item.id,type)==='dislike')return 100;let total=0;const gs=new Set((item.genre_ids||item.genres?.map(g=>g.id)||[]).map(unifyGenre));const ts=tokens(item.overview);for(const x of getNotInterested()){if(x.reason==='moment')continue;if(item.belongs_to_collection?.id&&Number(item.belongs_to_collection.id)===Number(x.collectionId))return 90;const xg=new Set((x.genre_ids||[]).map(unifyGenre));const inter=[...gs].filter(g=>xg.has(g)).length;const jac=inter/Math.max(1,new Set([...gs,...xg]).size);const xt=tokens(x.overview);const ti=[...ts].filter(t=>xt.has(t)).length;const tov=ti/Math.max(1,Math.min(ts.size,xt.size));let pen=jac*38+tov*28+(item.original_language&&item.original_language===x.original_language?4:0);if(x.reason==='genre')pen*=1.5;if(x.reason==='similar')pen*=1.25;total+=pen;}return Math.min(75,total);}
   function getRating(id, type) {
     const v = Number(state.ratings[itemKey(id, type)]);
     return v >= 1 && v <= 10 ? v : 0;
@@ -286,12 +293,12 @@
       apiKey: typeof parsed.apiKey === 'string' ? parsed.apiKey : state.apiKey,
       watched: parsed.watched && typeof parsed.watched === 'object' ? parsed.watched : {},
       watchlist: parsed.watchlist && typeof parsed.watchlist === 'object' ? parsed.watchlist : {},
-      continueWatching: parsed.continueWatching && typeof parsed.continueWatching === 'object' ? parsed.continueWatching : {},
+      continueWatching: parsed.continueWatching && typeof parsed.continueWatching === 'object' ? parsed.continueWatching : {}, notInterested: parsed.notInterested && typeof parsed.notInterested === 'object' ? parsed.notInterested : {},
       syncMeta: parsed.syncMeta && typeof parsed.syncMeta === 'object' ? Object.assign({ ratings: {}, feedback: {}, notes: {}, deleted: {} }, parsed.syncMeta) : { ratings: {}, feedback: {}, notes: {}, deleted: {} },
       ratings: parsed.ratings && typeof parsed.ratings === 'object' ? parsed.ratings : {},
       feedback: parsed.feedback && typeof parsed.feedback === 'object' ? parsed.feedback : {},
       notes: parsed.notes && typeof parsed.notes === 'object' ? parsed.notes : {},
-      followed: parsed.followed && typeof parsed.followed === 'object' ? parsed.followed : {},
+      followed: parsed.followed && typeof parsed.followed === 'object' ? parsed.followed : {}, notInterested: parsed.notInterested && typeof parsed.notInterested === 'object' ? parsed.notInterested : {},
       syncMeta: parsed.syncMeta && typeof parsed.syncMeta === 'object' ? parsed.syncMeta : { ratings: {}, feedback: {}, notes: {}, deleted: {} },
       sync: Object.assign(defaultState().sync, state.sync)
     });
@@ -312,7 +319,7 @@
     onChangeHandler = typeof fn === 'function' ? fn : null;
   }
 
-  const SYNC_COLLECTIONS = ['watched','watchlist','continueWatching','ratings','feedback','notes','followed'];
+  const SYNC_COLLECTIONS = ['watched','watchlist','continueWatching','ratings','feedback','notes','followed','notInterested'];
   function trackerSnapshot() {
     const out = {};
     for (const k of SYNC_COLLECTIONS) out[k] = JSON.parse(JSON.stringify(state[k] || {}));
@@ -410,7 +417,7 @@
       state.watched = mergeTimestampedMap(state.watched, tr.watched, 'watchedAt');
       state.watchlist = mergeTimestampedMap(state.watchlist, tr.watchlist, 'addedAt');
       state.continueWatching = mergeTimestampedMap(state.continueWatching, tr.continueWatching, 'updatedAt');
-      state.followed = mergeTimestampedMap(state.followed, tr.followed, 'followedAt');
+      state.followed = mergeTimestampedMap(state.followed, tr.followed, 'followedAt'); state.notInterested = mergeTimestampedMap(state.notInterested, tr.notInterested, 'updatedAt');
       const remoteMeta = tr.syncMeta && typeof tr.syncMeta === 'object' ? tr.syncMeta : {};
       for (const [kind, map] of [['ratings', tr.ratings], ['feedback', tr.feedback], ['notes', tr.notes]]) {
         for (const [k, v] of Object.entries(map || {})) {
@@ -777,8 +784,8 @@
     const gNeg=gids.length?Math.min(1,neg/gids.length):0;
     const personal=evidence>=3;
     const raw=personal?Math.max(0,Math.min(1,0.62*gPos+0.30*quality+0.08-0.5*gNeg)):quality;
-    const score=Math.round((personal?42:50)+raw*(personal?57:48));
-    return {score:Math.max(personal?42:50,Math.min(99,score)),personal,confidence:evidence>=15?'alta':evidence>=5?'media':'bassa',evidence,quality:Math.round(quality*100)};
+    const penalty=notInterestedPenalty(item);const score=Math.round((personal?42:50)+raw*(personal?57:48)-penalty*0.45);
+    return {score:Math.max(5,Math.min(99,score)),notInterestedPenalty:Math.round(penalty),personal,confidence:evidence>=15?'alta':evidence>=5?'media':'bassa',evidence,quality:Math.round(quality*100)};
   }
   function computeMatchUncached(item){return matchInfo(item).score;}
 
@@ -797,7 +804,7 @@
     getRating,
     setRating,
     getFeedback,
-    setFeedback,
+    setFeedback,setNotInterested,removeNotInterested,getNotInterested,isNotInterested,notInterestedPenalty,
     getNote,
     setNote,
     isFollowed,
