@@ -297,7 +297,7 @@
         this.timePopover?.classList.toggle('hidden');
         if (opening && this.timeInput) {
           this.timeInput.value = formatClock(this.lastTracked.currentTime || this.targetResumeTime);
-          this.timeInput.focus();
+          // No autofocus: keyboard opens only on user tap.
           this.timeInput.select();
         }
       });

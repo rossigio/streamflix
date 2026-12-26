@@ -408,8 +408,7 @@
     });
 
     document.body.appendChild(modal);
-    input.focus();
-    input.select();
+    // No autofocus: keyboard opens only if the user taps the time field.
   }
 
   // Mini-bar & smart return prompt callbacks for SFPlayer external sessions
@@ -2301,15 +2300,34 @@
       }
     });
 
+    // Near-real-time sync between devices via the shared Gist.
     let autoSyncTimer = null;
+    let syncInFlight = false;
+    const runRealtimeSync = async () => {
+      const cfg = St.getSyncConfig();
+      if (!cfg.auto || !cfg.token || syncInFlight || document.hidden) return;
+      syncInFlight = true;
+      try {
+        await St.cloudSyncNow();
+        refreshAllViewsAfterSync();
+        syncStatusUI();
+      } catch {} finally {
+        syncInFlight = false;
+      }
+    };
     St.setOnChange(() => {
       const cfg = St.getSyncConfig();
-      if (!cfg.auto || !cfg.token || !cfg.gistId) return;
+      if (!cfg.auto || !cfg.token) return;
       clearTimeout(autoSyncTimer);
-      autoSyncTimer = setTimeout(() => {
-        St.cloudSyncPush().then(syncStatusUI).catch(() => {});
-      }, 4000);
+      autoSyncTimer = setTimeout(runRealtimeSync, 800);
     });
+    setInterval(runRealtimeSync, 5000);
+    window.addEventListener('focus', runRealtimeSync);
+    window.addEventListener('online', runRealtimeSync);
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) runRealtimeSync();
+    });
+    setTimeout(runRealtimeSync, 1200);
 
     window.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape') return;
