@@ -1010,13 +1010,10 @@ button { cursor: pointer; }
     padding: 1px 6px;
     border-radius: 999px;
   }
-  .main { padding-bottom: calc(82px + env(safe-area-inset-bottom)); }
   .nav-links, #btn-open-recommend { display: none; }
   .bottom-nav {
-    position: fixed;
-    left: 0;
-    right: 0;
-    bottom: 0;
+    position: relative;
+    flex: 0 0 auto;
     z-index: 950;
     display: grid;
     grid-template-columns: repeat(5, 1fr);
@@ -1941,4 +1938,63 @@ body.player-open { overflow: hidden; }
   .row-track { grid-auto-columns: 132px; }
   .detail-actions .btn { font-size: 12.5px; }
   .brand span { display: none; }
+}
+
+/* Mobile app shell: content ends above the bottom bar; nothing renders under it. */
+@media (max-width: 720px) {
+  html, body { height: 100dvh; overflow: hidden; }
+  body { display: flex; flex-direction: column; }
+  .navbar, .mobile-quick-strip { flex: 0 0 auto; }
+  .main {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 24px;
+  }
+  .modal-overlay {
+    bottom: calc(57px + env(safe-area-inset-bottom));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .modal-box { min-height: 100%; }
+  .continue-time-modal-box {
+    width: 100%;
+    max-width: 100%;
+    margin-top: 0;
+    min-height: 0;
+    border-radius: 16px 16px 0 0;
+  }
+  .continue-time-modal-inner { padding: 18px 16px 20px; min-width: 0; }
+  .ct-presets {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .ct-preset-btn { min-width: 0; padding: 10px 4px; font-size: 14px; }
+  .sf-player-time-quick {
+    display: grid !important;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+    width: 100%;
+  }
+  .sf-player-time-quick .btn { min-width: 0; width: 100%; padding-inline: 4px; }
+  .sf-player-time-form {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+    width: 100%;
+  }
+  .sf-player-time-form .input {
+    min-width: 0;
+    width: 100%;
+    font-size: 16px;
+  }
+  .continue-time-footer {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 8px;
+  }
+  .continue-time-footer .btn { min-width: 0; width: 100%; white-space: normal; }
 }
