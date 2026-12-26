@@ -1118,7 +1118,7 @@
       list = list.filter((x) => x.type === 'tv' && progressIds.has(Number(x.id)));
     } else if (statusFilter === 'favorites') list = list.filter((x) => (St.getRating(x.id, x.type) || 0) >= 8);
     else if (statusFilter === 'unrated') list = list.filter((x) => !St.getRating(x.id, x.type));
-    renderWatchedProgress(statusFilter,typeFilter,watchedQuery);
+    $('watched-sagas-section').style.display=(typeFilter==='tv'||statusFilter==='favorites'||statusFilter==='unrated')?'none':'';$('watched-progress-section').style.display=(typeFilter==='movie'||statusFilter==='favorites'||statusFilter==='unrated')?'none':'';renderWatchedProgress(statusFilter,typeFilter,watchedQuery);
     if (sortBy === 'tmdb') list.sort((a, b) => (Number(b.vote_average) || 0) - (Number(a.vote_average) || 0));
     else if (sortBy === 'year') list.sort((a, b) => String(b.release_date || '').localeCompare(String(a.release_date || '')));
     else if (sortBy === 'myrating') list.sort((a, b) => (St.getRating(b.id, b.type) || 0) - (St.getRating(a.id, a.type) || 0));
@@ -2277,7 +2277,7 @@
     document.querySelectorAll('#watched-chips .watched-chip').forEach((chip) => chip.addEventListener('click', () => {
       document.querySelectorAll('#watched-chips .watched-chip').forEach((c) => c.classList.toggle('active', c === chip));
       const v = chip.dataset.chip;
-      $('watched-filter-status').value = ['favorites','unrated'].includes(v) ? v : 'all';if(v!=='all')document.querySelector('#watched-main-tabs [data-main-filter="finished"]')?.click();window.__sfSyncWatchedFilters?.();renderWatched();
+      if(v!=='all')document.querySelector('#watched-main-tabs [data-main-filter="finished"]')?.click();$('watched-filter-status').value = ['favorites','unrated'].includes(v) ? v : 'all';window.__sfSyncWatchedFilters?.();renderWatched();
     }));
 
     // Auto-hiding compact navbar on scroll
