@@ -2078,3 +2078,20 @@ body.is-searching #btn-open-settings { visibility: hidden !important; }
   .hero-actions .btn { min-height: 40px; padding: 8px 12px; }
   .mobile-quick-strip { padding-inline: 12px; scroll-padding-inline: 12px; }
 }
+
+/* iPad/iPhone PWA: header always below system status bar */
+.navbar {
+  padding-top: calc(12px + env(safe-area-inset-top)) !important;
+  min-height: calc(64px + env(safe-area-inset-top));
+  background: #111113 !important;
+  opacity: 1 !important;
+}
+@media (display-mode: standalone) {
+  .navbar { position: sticky; top: 0; }
+  .main { padding-top: 12px; }
+}
+@media (min-width: 721px) and (max-width: 1180px) {
+  .navbar { padding-inline: 18px; gap: 12px; }
+  .nav-left { gap: 14px; }
+  .nav-link { padding-inline: 10px; }
+}
