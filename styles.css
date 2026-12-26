@@ -2241,3 +2241,5 @@ body.modal-open .bottom-nav,body.modal-open .onboarding-banner{display:none!impo
 .modal-box{margin-bottom:calc(24px + env(safe-area-inset-bottom))}
 .modal-close{top:calc(10px + env(safe-area-inset-top))!important}
 #modal-recommend .modal-box,#modal-settings .modal-box{margin-top:0!important}
+
+.modal-close{position:fixed!important;top:calc(12px + env(safe-area-inset-top))!important;right:16px!important;z-index:9999!important}
