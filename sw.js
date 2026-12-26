@@ -1,12 +1,12 @@
-const CACHE_NAME = 'streamflix-tracker-v32';
+const CACHE_NAME = 'streamflix-tracker-v33';
 const SHELL = [
   './',
   './index.html',
-  './styles.css',
-  './js/storage.js',
-  './js/tmdb.js',
-  './js/player.js',
-  './js/app.js',
+  './styles.css?v=33',
+  './js/storage.js?v=33',
+  './js/tmdb.js?v=33',
+  './js/player.js?v=33',
+  './js/app.js?v=33',
   './manifest.json'
 ];
 

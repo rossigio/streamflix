@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#111113" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://api.themoviedb.org" crossorigin />
   <link rel="preconnect" href="https://image.tmdb.org" crossorigin />
   <link rel="manifest" href="manifest.json" />
-  <link rel="stylesheet" href="styles.css?v=32" />
+  <link rel="stylesheet" href="styles.css?v=33" />
 </head>
 <body>
   <header class="navbar" id="navbar">
@@ -29,7 +29,7 @@
     </div>
 
     <div class="nav-right">
-      <button type="button" class="btn btn-recommend" id="btn-open-recommend" title="Consiglia film o serie TV per stasera">🎲 Consiglia film</button>
+      <button type="button" class="btn btn-recommend" id="btn-open-recommend" title="Consiglia per stasera o serie TV per stasera">🎲 Consiglia per stasera</button>
       <button type="button" class="icon-btn header-shortcut" data-view="calendar" title="Calendario" aria-label="Calendario">📅</button>
       <button type="button" class="icon-btn header-shortcut" data-view="followed" title="Persone" aria-label="Persone">👥<span class="header-badge" id="hcount-followed">0</span></button>
       <div class="search-expand" id="search-expand">
@@ -55,7 +55,7 @@
   <div class="mobile-quick-strip" id="mobile-quick-strip" aria-label="Altre sezioni">
     <button type="button" class="mqs-pill" data-view="calendar">📅 Calendario</button>
     <button type="button" class="mqs-pill" data-view="followed">👥 Persone <span class="mqs-count" id="mcount-followed">0</span></button>
-    <button type="button" class="mqs-pill mqs-pill-accent" id="btn-mqs-recommend">🎲 Consiglia film</button>
+    <button type="button" class="mqs-pill mqs-pill-accent" id="btn-mqs-recommend">🎲 Consiglia per stasera</button>
   </div>
 
   <main class="main">
@@ -383,22 +383,22 @@
   </div>
 
   <!-- CONSIGLIA FILM MODAL -->
-  <div id="modal-recommend" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-label="Consiglia film">
+  <div id="modal-recommend" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-label="Consiglia per stasera">
     <div class="modal-box modal-recommend-box">
       <button type="button" class="modal-close" id="btn-close-recommend" aria-label="Chiudi">&times;</button>
       <div class="recommend-inner">
         <div class="recommend-head">
-          <h2>Consiglia film</h2>
-          <p class="muted">Scegli un mood: selezioniamo titoli non ancora visti in base ai tuoi voti, like e lista.</p>
+          <h2>Consiglia per stasera</h2>
+          <p class="muted">Che voglia hai stasera? selezioniamo titoli non ancora visti in base ai tuoi voti, like e lista.</p>
         </div>
 
         <div class="recommend-controls">
-          <div class="recommend-moods" id="recommend-moods" role="tablist" aria-label="Mood">
+          <div class="recommend-moods" id="recommend-moods" role="tablist" aria-label="Che voglia hai">
             <button type="button" class="recommend-mood active" data-mood="per_te">Per i tuoi gusti</button>
             <button type="button" class="recommend-mood" data-mood="sorprendimi">Sorprendimi</button>
             <button type="button" class="recommend-mood" data-mood="adrenalina">Adrenalina</button>
             <button type="button" class="recommend-mood" data-mood="leggero">Leggero</button>
-            <button type="button" class="recommend-mood" data-mood="mindbending">Mind-bending</button>
+            <button type="button" class="recommend-mood" data-mood="mindbending">Ti fa pensare</button>
             <button type="button" class="recommend-mood" data-mood="brivido">Brivido</button>
             <button type="button" class="recommend-mood" data-mood="capolavori">Capolavori</button>
             <button type="button" class="recommend-mood" data-mood="breve">Sotto i 100 min</button>
@@ -425,7 +425,7 @@
     <div class="modal-box modal-settings-box">
       <button type="button" class="modal-close" id="btn-close-settings" aria-label="Chiudi">&times;</button>
       <div class="settings-inner">
-        <h2>Backup e impostazioni</h2><p class="muted small">Versione app v32</p>
+        <h2>Backup e impostazioni</h2><p class="muted small">Versione app v33</p>
         <p class="muted">Tutti i tuoi film visti, voti e persone seguite sono salvati nel browser (<code>localStorage</code>).</p>
 
         <div class="settings-group">
@@ -614,10 +614,10 @@
     </button>
   </nav>
 
-  <script src="js/storage.js?v=32" defer></script>
-  <script src="js/tmdb.js?v=32" defer></script>
-  <script src="js/player.js?v=32" defer></script>
-  <script src="js/app.js?v=32" defer></script>
+  <script src="js/storage.js?v=33" defer></script>
+  <script src="js/tmdb.js?v=33" defer></script>
+  <script src="js/player.js?v=33" defer></script>
+  <script src="js/app.js?v=33" defer></script>
   <script>
     if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) {
       window.addEventListener('load', () => {
