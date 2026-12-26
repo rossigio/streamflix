@@ -2200,3 +2200,9 @@ body.modal-open .bottom-nav { visibility:hidden; }
   #explore-grid { order:5; }
   .load-more-wrap { order:6; }
 }
+
+@media (max-width: 900px) {
+  .search-expand.is-open { position:absolute !important; left:12px; right:12px; top:calc(env(safe-area-inset-top) + 10px); z-index:5; }
+  .search-expand.is-open .search-form { width:100%; max-width:100%; box-sizing:border-box; }
+  .search-expand.is-open input { min-width:0; flex:1; }
+}
