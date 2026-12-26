@@ -50,7 +50,9 @@
     });
   }
 
+  const matchCache = new Map();
   function save(notify = true) {
+    matchCache.clear();
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       localStorage.setItem(SYNC_STORAGE_KEY, JSON.stringify(state.sync || {}));
@@ -109,7 +111,7 @@
     clearTombstone('watched', k);
     state.watched[k] = Object.assign(c, { watchedAt: Date.now() });
     // Automatically remove from "Da vedere" when marked as watched
-    if (state.watchlist[k]) delete state.watchlist[k];
+    if (state.watchlist[k]) { delete state.watchlist[k]; tombstone('watchlist', k); }
     save();
     return true;
   }
@@ -139,6 +141,7 @@
       progress: Math.min(100, Math.max(0, Number(entry.progress) || 0)),
       updatedAt: Number(entry.updatedAt) || Date.now()
     });
+    if (state.watchlist[k]) { delete state.watchlist[k]; tombstone('watchlist', k); }
     save();
   }
 
@@ -195,7 +198,7 @@
       // Rating a title also marks it as watched if not already
       if (!state.watched[k]) {
         state.watched[k] = Object.assign(c, { watchedAt: Date.now() });
-        if (state.watchlist[k]) delete state.watchlist[k];
+        if (state.watchlist[k]) { delete state.watchlist[k]; tombstone('watchlist', k); }
       }
     }
     save();
@@ -267,7 +270,10 @@
   }
 
   function exportAll() {
-    return JSON.stringify(Object.assign({ exportedAt: new Date().toISOString() }, state), null, 2);
+    const clean = JSON.parse(JSON.stringify(state));
+    delete clean.apiKey;
+    if (clean.sync) { delete clean.sync.token; delete clean.sync.gistId; }
+    return JSON.stringify(Object.assign({ exportedAt: new Date().toISOString() }, clean), null, 2);
   }
 
   function importAll(jsonText) {
@@ -396,9 +402,7 @@
 
     // 1. Merge Tracker native state (if present)
     const tr = parsed.trackerState && typeof parsed.trackerState === 'object' ? parsed.trackerState : null;
-    if (tr && threeWayMerge(tr)) {
-      // profilesState is output mirror only when trackerState exists
-    } else if (tr) {
+    if (tr) {
       state.watched = mergeTimestampedMap(state.watched, tr.watched, 'watchedAt');
       state.watchlist = mergeTimestampedMap(state.watchlist, tr.watchlist, 'addedAt');
       state.continueWatching = mergeTimestampedMap(state.continueWatching, tr.continueWatching, 'updatedAt');
@@ -595,9 +599,7 @@
       total += (Array.isArray(p.followedPeople) ? p.followedPeople.length : 0);
     }
     const tr = parsed.trackerState && typeof parsed.trackerState === 'object' ? parsed.trackerState : null;
-    if (tr && threeWayMerge(tr)) {
-      // profilesState is output mirror only when trackerState exists
-    } else if (tr) {
+    if (tr) {
       total += Object.keys(tr.watched || {}).length;
       total += Object.keys(tr.watchlist || {}).length;
       total += Object.keys(tr.continueWatching || {}).length;
@@ -748,7 +750,6 @@
   }
 
   // Lightweight taste match computed from watched, ratings, feedback & watchlist
-  const matchCache = new Map();
   function computeMatch(item) {
     const cacheKey = `${item.media_type || item.type || ''}:${item.id || ''}`;
     if (item.id && matchCache.has(cacheKey)) return matchCache.get(cacheKey);

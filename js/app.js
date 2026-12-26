@@ -854,7 +854,7 @@
         $('explore-subtitle').textContent = 'Film, serie TV, attori e registi.';
         res = await Api.searchMulti(q, page, exploreState.controller?.signal);
         if (token !== exploreState.token) return;
-        res = Object.assign({}, res, { results: rankSearchResults(res.results, q).filter((x) => x.media_type === 'person' || normalizeSearchText(titleOf(x)).includes(normalizeSearchText(q)) || normalizeSearchText(x.original_title || x.original_name || '').includes(normalizeSearchText(q))) });
+        res = Object.assign({}, res, { results: rankSearchResults(res.results, q).filter((x) => x.media_type === 'person' || normalizeSearchText(q).split(/\s+/).filter((t) => !/^\d{4}$/.test(t)).every((t) => normalizeSearchText(titleOf(x) + ' ' + (x.original_title || x.original_name || '')).includes(t)) || normalizeSearchText(x.original_title || x.original_name || '').includes(normalizeSearchText(q))) });
         const people = (res.results || []).filter((x) => x.media_type === 'person');
         if (page === 1 && people.length) {
           peopleWrap.classList.remove('hidden');
@@ -1037,7 +1037,7 @@
     listEl.innerHTML = '';
     for (const s of sagas.sort((a, b) => (b.seen / b.total) - (a.seen / a.total))) {
       const pct = Math.round((s.seen / s.total) * 100);
-      const poster = s.next.poster_path ? Api.imgUrl(s.next.poster_path, 'w185') : '';
+      const poster = s.next?.poster_path ? Api.imgUrl(s.next.poster_path, 'w185') : '';
       const card = document.createElement('details');
       card.className = 'incomplete-saga-card saga-group-card';
       const posterPart = s.next || s.parts[0];
