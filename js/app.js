@@ -511,7 +511,7 @@
     for (const h of St.getContinueWatching()) if (h.type === 'tv') tvMap.set(Number(h.id), h);
     for (const w of St.getWatchlist()) if (w.type === 'tv') tvMap.set(Number(w.id), w);
     for (const w of St.getWatched()) if (w.type === 'tv') tvMap.set(Number(w.id), w);
-    const trackedTv = Array.from(tvMap.values()).slice(0, 8);
+    const trackedTv = Array.from(tvMap.values()).slice(0, 40);
     if (!trackedTv.length) return;
 
     const alerts = [];
@@ -1011,13 +1011,14 @@
         if (parts.length < 2) return;
         const seen = parts.filter((p) => St.isWatched(p.id, 'movie')).length;
         const next = parts.find((p) => !St.isWatched(p.id, 'movie'));
-        if (seen > 0 && next) {
+        if (seen > 0) {
           sagas.push({
             name: String(col.name || 'Saga').replace(/\s*[-–]?\s*Collezione$/i, '').trim(),
             seen,
             total: parts.length,
+            parts,
             next,
-            nextNum: parts.indexOf(next) + 1
+            nextNum: next ? parts.indexOf(next) + 1 : null
           });
         }
       } catch {}
@@ -1032,17 +1033,26 @@
     for (const s of sagas.sort((a, b) => (b.seen / b.total) - (a.seen / a.total))) {
       const pct = Math.round((s.seen / s.total) * 100);
       const poster = s.next.poster_path ? Api.imgUrl(s.next.poster_path, 'w185') : '';
-      const card = document.createElement('button');
-      card.type = 'button';
-      card.className = 'incomplete-saga-card';
+      const card = document.createElement('details');
+      card.className = 'incomplete-saga-card saga-group-card';
+      const posterPart = s.next || s.parts[0];
+      const groupPoster = posterPart?.poster_path ? Api.imgUrl(posterPart.poster_path, 'w185') : poster;
       card.innerHTML =
-        `<div class="incomplete-saga-poster">${poster ? `<img src="${esc(poster)}" alt="" loading="lazy" />` : ''}</div>` +
-        `<div class="incomplete-saga-info">` +
-          `<div class="incomplete-saga-title">${esc(s.name)} (${s.seen}/${s.total})</div>` +
-          `<div class="saga-progress-bar"><div class="saga-progress-fill" style="width:${pct}%"></div></div>` +
-          `<div class="incomplete-saga-next">Prossimo #${s.nextNum}: ${esc(titleOf(s.next))}</div>` +
-        `</div>`;
-      card.addEventListener('click', () => openDetail(s.next, 'movie'));
+        `<summary>` +
+          `<span class="incomplete-saga-poster">${groupPoster ? `<img src="${esc(groupPoster)}" alt="" loading="lazy" />` : ''}</span>` +
+          `<span class="incomplete-saga-info">` +
+            `<span class="incomplete-saga-title">${esc(s.name)} (${s.seen}/${s.total}) ${s.next ? '' : '· Completata'}</span>` +
+            `<span class="saga-progress-bar"><span class="saga-progress-fill" style="width:${pct}%"></span></span>` +
+            `<span class="incomplete-saga-next">${s.next ? `Prossimo #${s.nextNum}: ${esc(titleOf(s.next))}` : 'Saga completata'}</span>` +
+          `</span>` +
+        `</summary>` +
+        `<div class="saga-group-parts">${s.parts.map((p, i) => `<button type="button" class="saga-group-part" data-part-id="${p.id}">${St.isWatched(p.id, 'movie') ? '✓' : '○'} ${i + 1}. ${esc(titleOf(p))} (${esc(yearOf(p))})</button>`).join('')}</div>`;
+      card.querySelectorAll('[data-part-id]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const part = s.parts.find((p) => Number(p.id) === Number(btn.dataset.partId));
+          if (part) openDetail(part, 'movie');
+        });
+      });
       listEl.appendChild(card);
     }
     wrap.classList.remove('hidden');
