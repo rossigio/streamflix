@@ -2335,9 +2335,11 @@
     // Near-real-time sync between devices via the shared Gist.
     let autoSyncTimer = null;
     let syncInFlight = false;
+    let syncPending = false;
     const runRealtimeSync = async () => {
       const cfg = St.getSyncConfig();
-      if (!cfg.auto || !cfg.token || syncInFlight || document.hidden) return;
+      if (!cfg.auto || !cfg.token || document.hidden) return;
+      if (syncInFlight) { syncPending = true; return; }
       syncInFlight = true;
       try {
         const snapshot = () => {
@@ -2360,6 +2362,7 @@
         syncStatusUI();
       } catch {} finally {
         syncInFlight = false;
+        if (syncPending) { syncPending = false; setTimeout(runRealtimeSync, 300); }
       }
     };
     St.setOnChange(() => {

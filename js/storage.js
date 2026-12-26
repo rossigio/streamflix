@@ -3,6 +3,7 @@
 
   const STORAGE_KEY = 'sf_tracker_v1';
   const SYNC_STORAGE_KEY = 'sf_sync_config_v1';
+  const SYNC_BASE_KEY = 'sf_sync_base_v1';
 
   const defaultState = () => ({
     apiKey: '',
@@ -301,6 +302,82 @@
     onChangeHandler = typeof fn === 'function' ? fn : null;
   }
 
+  const SYNC_COLLECTIONS = ['watched','watchlist','continueWatching','ratings','feedback','notes','followed'];
+  function trackerSnapshot() {
+    const out = {};
+    for (const k of SYNC_COLLECTIONS) out[k] = JSON.parse(JSON.stringify(state[k] || {}));
+    out.syncMeta = JSON.parse(JSON.stringify(meta()));
+    return out;
+  }
+  function loadSyncBase() {
+    try { return JSON.parse(localStorage.getItem(SYNC_BASE_KEY) || 'null'); } catch { return null; }
+  }
+  function saveSyncBase(snapshot) {
+    try { localStorage.setItem(SYNC_BASE_KEY, JSON.stringify(snapshot || trackerSnapshot())); } catch {}
+  }
+  const stableValue = (v) => Array.isArray(v) ? `[${v.map(stableValue).join(',')}]`
+    : v && typeof v === 'object'
+      ? `{${Object.keys(v).sort().map((k) => `${JSON.stringify(k)}:${stableValue(v[k])}`).join(',')}}`
+      : JSON.stringify(v);
+  function itemTimestamp(kind, key, value, snapshot) {
+    if (value && typeof value === 'object') {
+      return Number(value.updatedAt || value.watchedAt || value.addedAt || value.followedAt) || 0;
+    }
+    return Number(snapshot?.syncMeta?.[kind]?.[key]) || 0;
+  }
+  // Definitive three-way merge: base = last state both sides agreed on.
+  // local unchanged -> take remote; remote unchanged -> keep local;
+  // both changed -> newer timestamp / tombstone wins. Never blind-overwrite.
+  function threeWayMerge(remoteTracker) {
+    const base = loadSyncBase();
+    if (!base || !remoteTracker) return false;
+    const local = trackerSnapshot();
+    for (const kind of SYNC_COLLECTIONS) {
+      const keys = new Set([
+        ...Object.keys(base[kind] || {}),
+        ...Object.keys(local[kind] || {}),
+        ...Object.keys(remoteTracker[kind] || {})
+      ]);
+      const out = {};
+      for (const key of keys) {
+        const b = base[kind]?.[key];
+        const l = local[kind]?.[key];
+        const rem = remoteTracker[kind]?.[key];
+        const localChanged = stableValue(l) !== stableValue(b);
+        const remoteChanged = stableValue(rem) !== stableValue(b);
+        let winner;
+        if (!localChanged) winner = rem;
+        else if (!remoteChanged) winner = l;
+        else if (stableValue(l) === stableValue(rem)) winner = l;
+        else {
+          const lt = Math.max(itemTimestamp(kind, key, l, local), Number(local.syncMeta?.deleted?.[`${kind}:${key}`]) || 0);
+          const rt = Math.max(itemTimestamp(kind, key, rem, remoteTracker), Number(remoteTracker.syncMeta?.deleted?.[`${kind}:${key}`]) || 0);
+          winner = rt > lt ? rem : l;
+        }
+        if (winner !== undefined) out[key] = JSON.parse(JSON.stringify(winner));
+      }
+      state[kind] = out;
+    }
+    // merge meta by max timestamp
+    const mergedMeta = { ratings: {}, feedback: {}, notes: {}, deleted: {} };
+    for (const kind of Object.keys(mergedMeta)) {
+      const keys = new Set([
+        ...Object.keys(local.syncMeta?.[kind] || {}),
+        ...Object.keys(remoteTracker.syncMeta?.[kind] || {})
+      ]);
+      for (const k of keys) {
+        mergedMeta[kind][k] = Math.max(
+          Number(local.syncMeta?.[kind]?.[k]) || 0,
+          Number(remoteTracker.syncMeta?.[kind]?.[k]) || 0
+        );
+      }
+    }
+    state.syncMeta = mergedMeta;
+    suppressNotify = true;
+    try { save(false); } finally { suppressNotify = false; }
+    return true;
+  }
+
   function mergeTimestampedMap(target, source, tsField) {
     const out = Object.assign({}, target || {});
     for (const [k, item] of Object.entries(source || {})) {
@@ -318,7 +395,9 @@
 
     // 1. Merge Tracker native state (if present)
     const tr = parsed.trackerState && typeof parsed.trackerState === 'object' ? parsed.trackerState : null;
-    if (tr) {
+    if (tr && threeWayMerge(tr)) {
+      // profilesState is output mirror only when trackerState exists
+    } else if (tr) {
       state.watched = mergeTimestampedMap(state.watched, tr.watched, 'watchedAt');
       state.watchlist = mergeTimestampedMap(state.watchlist, tr.watchlist, 'addedAt');
       state.continueWatching = mergeTimestampedMap(state.continueWatching, tr.continueWatching, 'updatedAt');
@@ -357,7 +436,7 @@
     }
 
     // 2. Also merge StreamFlix Desktop/Browser profilesState (so PC .exe and Tracker stay 100% synced!)
-    const prof = parsed.profilesState && Array.isArray(parsed.profilesState.profiles)
+    const prof = !tr && parsed.profilesState && Array.isArray(parsed.profilesState.profiles)
       ? (parsed.profilesState.profiles.find((p) => p.id === parsed.profilesState.activeProfileId) || parsed.profilesState.profiles[0])
       : null;
 
@@ -515,7 +594,9 @@
       total += (Array.isArray(p.followedPeople) ? p.followedPeople.length : 0);
     }
     const tr = parsed.trackerState && typeof parsed.trackerState === 'object' ? parsed.trackerState : null;
-    if (tr) {
+    if (tr && threeWayMerge(tr)) {
+      // profilesState is output mirror only when trackerState exists
+    } else if (tr) {
       total += Object.keys(tr.watched || {}).length;
       total += Object.keys(tr.watchlist || {}).length;
       total += Object.keys(tr.continueWatching || {}).length;
@@ -592,6 +673,7 @@
   async function cloudSyncPull() {
     const remote = await fetchRemoteGist();
     mergeFromRemotePayload(remote);
+    saveSyncBase();
     setSyncConfig({ lastAt: Date.now() });
     return { gistId: getSyncConfig().gistId, lastAt: state.sync.lastAt };
   }
@@ -617,6 +699,7 @@
         ? `{${Object.keys(v).filter((k) => k !== 'syncedAt').sort().map((k) => `${JSON.stringify(k)}:${stable(v[k])}`).join(',')}}`
         : JSON.stringify(v);
     if (remoteObj && gistId && stable(payload) === stable(remoteObj)) {
+      saveSyncBase();
       setSyncConfig({ lastAt: Date.now() });
       return { gistId, lastAt: state.sync.lastAt, unchanged: true };
     }
@@ -640,6 +723,7 @@
       throw new Error(resp.status === 401 ? 'Token GitHub non valido o scaduto.' : `Errore GitHub Gist (HTTP ${resp.status}).`);
     }
     const data = await resp.json();
+    saveSyncBase();
     setSyncConfig({ gistId: data?.id || gistId, lastAt: Date.now() });
     return { gistId: state.sync.gistId, lastAt: state.sync.lastAt };
   }
