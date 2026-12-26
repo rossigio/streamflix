@@ -141,14 +141,55 @@
     }
   }
 
+  async function translateBioToItalian(text, personId) {
+    const clean = String(text || '').trim();
+    if (!clean) return '';
+    const cacheKey = `sf_bio_it_${personId}_${clean.length}_${clean.slice(0, 40)}`;
+    try {
+      const cached = localStorage.getItem(cacheKey);
+      if (cached) return cached;
+    } catch {}
+    const chunks = [];
+    let rest = clean;
+    while (rest.length > 450) {
+      let cut = rest.lastIndexOf('. ', 450);
+      if (cut < 200) cut = rest.lastIndexOf(' ', 450);
+      if (cut < 200) cut = 450;
+      chunks.push(rest.slice(0, cut + 1).trim());
+      rest = rest.slice(cut + 1).trim();
+    }
+    if (rest) chunks.push(rest);
+    const out = [];
+    for (const chunk of chunks) {
+      const url = 'https://api.mymemory.translated.net/get?q=' + encodeURIComponent(chunk) + '&langpair=en|it';
+      const resp = await fetch(url);
+      if (!resp.ok) throw new Error('Traduzione non disponibile');
+      const data = await resp.json();
+      const translated = String(data?.responseData?.translatedText || '').trim();
+      if (!translated) throw new Error('Traduzione vuota');
+      out.push(translated);
+    }
+    const result = out.join(' ')
+      .replace(/\bdirettore cinematografico\b/gi, 'regista')
+      .replace(/\bsceneggiatore e direttore\b/gi, 'sceneggiatore e regista');
+    try { localStorage.setItem(cacheKey, result); } catch {}
+    return result;
+  }
+
   async function getPerson(id) {
     const data = await request(`/person/${id}`, { append_to_response: 'combined_credits' }, LONG_TTL);
     if (data && !String(data.biography || '').trim()) {
       try {
         const en = await request(`/person/${id}`, { language: 'en-US' }, LONG_TTL);
         if (en && String(en.biography || '').trim()) {
-          data.biography = en.biography;
-          data._bioEn = true;
+          data._bioOriginal = en.biography;
+          try {
+            data.biography = await translateBioToItalian(en.biography, id);
+            data._bioTranslated = true;
+          } catch {
+            data.biography = en.biography;
+            data._bioEn = true;
+          }
         }
       } catch {}
     }

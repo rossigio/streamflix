@@ -1600,7 +1600,7 @@
 
       const bio = $('person-bio');
       const text = String(p.biography || '').trim();
-      bio.textContent = text ? (p._bioEn ? `${text} (in inglese)` : text) : 'Biografia non disponibile.';
+      bio.textContent = text ? (p._bioTranslated ? `${text}\n\nTraduzione automatica.` : p._bioEn ? `${text} (in inglese)` : text) : 'Biografia non disponibile.';
       const isLong = text.length > 320;
       bio.classList.toggle('is-clamped', isLong);
       $('person-bio-toggle').classList.toggle('hidden', !isLong);
