@@ -2166,3 +2166,13 @@ input, select, textarea { font-size: 16px; }
 .watched-type-toggle { display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px; padding:6px; margin:0 0 12px; border:1px solid rgba(255,255,255,.14); border-radius:999px; background:rgba(255,255,255,.05); }
 .watched-type-btn { border:0; border-radius:999px; padding:11px 10px; background:transparent; color:inherit; font-weight:800; }
 .watched-type-btn.active { background:#e50914; color:#fff; }
+
+@media (max-width: 900px) {
+  .navbar { width:100%; max-width:100%; overflow:hidden; gap:8px; padding-inline:12px !important; }
+  .nav-left { min-width:0; flex:1 1 auto; }
+  .brand { font-size:20px !important; letter-spacing:.2px; white-space:nowrap; }
+  .brand span { display:none !important; }
+  .nav-right { flex:0 0 auto; display:flex; align-items:center; gap:6px; margin-left:0; }
+  .nav-right .icon-btn { width:40px; height:40px; min-width:40px; padding:0; }
+  .search-expand { flex:0 0 auto; }
+}
