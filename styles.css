@@ -2253,3 +2253,7 @@ body.modal-open .bottom-nav,body.modal-open .onboarding-banner{display:none!impo
 @media(hover:none),(max-width:900px){.card-quick-actions{display:flex!important;opacity:1!important;transform:none!important;pointer-events:auto!important}.card-qa-btn{width:38px;height:38px;font-size:16px}}
 
 .rec-not-interested{color:#ff8a90}.not-interested-row{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.08)}
+
+.btn-active{background:#46d369!important;color:#07130b!important;border-color:#46d369!important;font-weight:900!important;box-shadow:0 0 0 2px rgba(70,211,105,.35),0 6px 18px rgba(70,211,105,.25)!important}
+.btn:active{transform:scale(.96)}
+.person-photo{position:relative;overflow:hidden}.person-photo .person-initials{position:absolute;inset:auto 8px 8px auto;background:rgba(0,0,0,.75);color:#fff;border-radius:999px;padding:4px 8px;font-weight:900}
