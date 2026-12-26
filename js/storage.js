@@ -133,6 +133,7 @@
       season: Number(entry.season) || prev.season || 1,
       episode: Number(entry.episode) || prev.episode || 1,
       episodeTitle: entry.episodeTitle || prev.episodeTitle || '',
+      watchedEpisodes: Array.isArray(entry.watchedEpisodes) ? entry.watchedEpisodes : (prev.watchedEpisodes || []),
       currentTime: Math.max(0, Number(entry.currentTime) || 0),
       duration: Math.max(0, Number(entry.duration) || Number(prev.duration) || 0),
       progress: Math.min(100, Math.max(0, Number(entry.progress) || 0)),

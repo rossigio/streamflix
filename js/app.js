@@ -1411,7 +1411,7 @@
         const initSeason = savedTv?.season && seasons.some((s) => s.season_number === Number(savedTv.season))
           ? Number(savedTv.season)
           : seasons[0].season_number;
-        seasonSel.innerHTML = seasons.map((s) => `<option value="${s.season_number}">Stagione ${s.season_number}${s.name && s.name !== `Stagione ${s.season_number}` ? ' · ' + esc(s.name) : ''}</option>`).join('');
+        seasonSel.innerHTML = seasons.map((s) => { const y = String(s.air_date || '').slice(0, 4); const future = s.air_date && new Date(s.air_date) > new Date(); return `<option value="${s.season_number}">S${s.season_number}${y ? ' · ' + y : ''}${future ? ' · In arrivo' : ''} · ${s.episode_count || 0} ep.</option>`; }).join('');
         seasonSel.value = String(initSeason);
         epSec.classList.remove('hidden');
 
@@ -1426,19 +1426,49 @@
               return;
             }
             epList.innerHTML = '';
+            const savedNow = St.getContinueWatching().find((x) => Number(x.id) === id && x.type === 'tv');
+            const watchedEps = new Set(savedNow?.watchedEpisodes || []);
             for (const ep of eps) {
               const row = document.createElement('div');
-              row.className = 'episode-row';
+              const isCurrent = Number(savedNow?.season) === sNum && Number(savedNow?.episode) === ep.episode_number;
+              const isWatched = watchedEps.has(`${sNum}:${ep.episode_number}`);
+              const isFuture = ep.air_date && new Date(ep.air_date) > new Date();
+              row.className = 'episode-row' + (isCurrent ? ' is-current-episode' : '') + (isWatched ? ' is-watched-episode' : '');
               const still = ep.still_path ? Api.imgUrl(ep.still_path, 'w300') : '';
+              const airLabel = ep.air_date
+                ? new Date(`${ep.air_date}T12:00:00`).toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' })
+                : 'Data non disponibile';
               row.innerHTML = `
                 <div class="episode-num">${ep.episode_number}</div>
                 <div class="episode-thumb">${still ? `<img src="${esc(still)}" alt="" loading="lazy" />` : '<span>▶</span>'}</div>
                 <div class="episode-info">
-                  <strong>${esc(ep.name || `Episodio ${ep.episode_number}`)}</strong>
-                  <p class="muted small">${esc((ep.overview || '').slice(0, 140))}${ep.runtime ? ` · ${ep.runtime} min` : ''}</p>
+                  <strong>S${sNum} E${ep.episode_number} · ${esc(ep.name || `Episodio ${ep.episode_number}`)}${isCurrent ? ' · Sei qui' : ''}${isWatched ? ' · ✓ Visto' : ''}</strong>
+                  <p class="muted small">${isFuture ? 'In arrivo il' : 'Uscito il'} ${esc(airLabel)}${ep.runtime ? ` · ${ep.runtime} min` : ''}</p>
+                  <p class="muted small">${esc((ep.overview || '').slice(0, 140))}</p>
                 </div>
-                <button type="button" class="btn btn-red btn-sm">▶ Guarda</button>
+                <div class="episode-actions">
+                  <button type="button" class="btn btn-red btn-sm" ${isFuture ? 'disabled' : ''}>▶ Guarda</button>
+                  <button type="button" class="btn btn-ghost btn-sm episode-watched-btn" ${isFuture ? 'disabled' : ''}>${isWatched ? '✓ Visto' : 'Segna visto'}</button>
+                </div>
               `;
+              row.querySelector('.episode-watched-btn')?.addEventListener('click', (ev) => {
+                ev.stopPropagation();
+                const cur = St.getContinueWatching().find((x) => Number(x.id) === id && x.type === 'tv') || {};
+                const set = new Set(cur.watchedEpisodes || []);
+                const key = `${sNum}:${ep.episode_number}`;
+                if (set.has(key)) set.delete(key); else set.add(key);
+                const nextEp = eps.find((x) => x.episode_number > ep.episode_number && !(x.air_date && new Date(x.air_date) > new Date()));
+                St.saveContinueEntry(Object.assign({}, data, cur, {
+                  id, type: 'tv',
+                  season: set.has(key) && nextEp ? sNum : (cur.season || sNum),
+                  episode: set.has(key) && nextEp ? nextEp.episode_number : (cur.episode || ep.episode_number),
+                  episodeTitle: set.has(key) && nextEp ? (nextEp.name || '') : (cur.episodeTitle || ep.name || ''),
+                  watchedEpisodes: Array.from(set),
+                  currentTime: set.has(key) && nextEp ? 0 : (cur.currentTime || 0)
+                }));
+                loadSeasonEps(sNum);
+                refreshHomeRows();
+              });
               row.addEventListener('click', () => {
                 if (window.SFPlayer?.currentServer !== 'vixsrc') closeDetail();
                 window.SFPlayer?.play(data, {
