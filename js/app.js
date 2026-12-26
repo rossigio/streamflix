@@ -2270,15 +2270,21 @@
       setTimeout(() => searchInput?.focus(), 40);
     };
 
-    const closeSearchBar = ({ restoreView = false } = {}) => {
+    const resetExploreSearch = () => {
       clearTimeout(searchTimer);
+      exploreState.query = '';
+      exploreState.controller?.abort();
+      document.body.classList.remove('is-searching');
+      if (searchInput) { searchInput.value = ''; searchInput.blur(); }
+      if (activeView !== 'explore') switchView('explore');
+      runExplore(1);
+      document.querySelector('.main')?.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+    const closeSearchBar = ({ restoreView = false } = {}) => {
       searchExpand?.classList.remove('is-open');
       searchToggle?.setAttribute('aria-expanded', 'false');
-      if (searchInput) searchInput.value = '';
-      if (restoreView && activeView === 'explore' && exploreState.query) {
-        exploreState.query = '';
-        switchView(previousViewBeforeSearch || 'home');
-      }
+      if (restoreView) resetExploreSearch();
+      else if (searchInput) searchInput.value = '';
     };
 
     searchToggle?.addEventListener('click', openSearchBar);
@@ -2288,11 +2294,7 @@
       clearTimeout(searchTimer);
       const q = e.target.value.trim();
       if (q.length === 0) {
-        if (activeView === 'explore' && exploreState.query) {
-          exploreState.query = '';
-          document.body.classList.remove('is-searching');
-          switchView(previousViewBeforeSearch || 'home');
-        }
+        if (activeView === 'explore' && exploreState.query) resetExploreSearch();
         return;
       }
       if (q.length < 2) return;
