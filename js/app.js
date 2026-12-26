@@ -786,6 +786,7 @@
   }
 
   const normalizeSearch = (v) => String(v || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+  function normalizeSearchText(value) { return String(value || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
   function rankSearchResults(results, q) {
     const yearMatch = q.match(/\b(19|20)\d{2}\b/);
     const year = yearMatch ? yearMatch[0] : '';
@@ -836,6 +837,7 @@
     document.body.classList.toggle('is-searching', Boolean(q));
     if (page === 1) {
       grid.innerHTML = '<p class="muted">Ricerca in corso…</p>';
+      $('exp-load-more')?.classList.add('hidden');
       peopleWrap.classList.add('hidden');
       peopleGrid.innerHTML = '';
       sagaWrap.classList.add('hidden');
