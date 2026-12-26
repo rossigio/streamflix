@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://api.themoviedb.org" crossorigin />
   <link rel="preconnect" href="https://image.tmdb.org" crossorigin />
   <link rel="manifest" href="manifest.json" />
-  <link rel="stylesheet" href="styles.css?v=54" />
+  <link rel="stylesheet" href="styles.css?v=55" />
 </head>
 <body>
   <header class="navbar" id="navbar">
@@ -22,7 +22,7 @@
         <button type="button" class="nav-link active" data-view="home">Home</button>
         <button type="button" class="nav-link" data-view="explore">Esplora</button>
         <button type="button" class="nav-link" data-view="calendar">Calendario</button>
-        <button type="button" class="nav-link" data-view="watched">Già visti <span class="nav-count" id="count-watched">0</span></button>
+        <button type="button" class="nav-link" data-view="watched">Visti <span class="nav-count" id="count-watched">0</span></button>
         <button type="button" class="nav-link" data-view="watchlist">Da vedere <span class="nav-count" id="count-watchlist">0</span></button>
         <button type="button" class="nav-link" data-view="followed">Persone <span class="nav-count" id="count-followed">0</span></button>
       </nav>
@@ -402,7 +402,7 @@
     <div class="modal-box modal-settings-box">
       <button type="button" class="modal-close" id="btn-close-settings" aria-label="Chiudi">&times;</button>
       <div class="settings-inner">
-        <h2>Backup e impostazioni</h2><p class="muted small">Versione app v54</p><h3>Titoli non interessati</h3><div id="not-interested-list"></div>
+        <h2>Backup e impostazioni</h2><p class="muted small">Versione app v55</p><h3>Titoli non interessati</h3><div id="not-interested-list"></div>
         <p class="muted">Tutti i tuoi film visti, voti e persone seguite sono salvati nel browser (<code>localStorage</code>).</p>
 
         <div class="settings-group">
@@ -591,10 +591,10 @@
     </button>
   </nav>
 
-  <script src="js/storage.js?v=54" defer></script>
-  <script src="js/tmdb.js?v=54" defer></script>
-  <script src="js/player.js?v=54" defer></script>
-  <script src="js/app.js?v=54" defer></script>
+  <script src="js/storage.js?v=55" defer></script>
+  <script src="js/tmdb.js?v=55" defer></script>
+  <script src="js/player.js?v=55" defer></script>
+  <script src="js/app.js?v=55" defer></script>
   <script>
     if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) {
       window.addEventListener('load', () => {
