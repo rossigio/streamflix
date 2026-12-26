@@ -2264,3 +2264,5 @@ body.modal-open .bottom-nav,body.modal-open .onboarding-banner{display:none!impo
 @media(max-width:640px){.watched-main-tabs{grid-template-columns:repeat(4,1fr)}.watched-main-tabs .watched-type-btn{padding:12px 4px;font-size:14px}}
 
 .card-quick-actions{display:none!important}
+
+.episode-target{outline:3px solid #e50914!important;box-shadow:0 0 0 4px #e5091433}
