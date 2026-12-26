@@ -700,7 +700,7 @@
   }
 
   // ==================== EXPLORE & SEARCH ====================
-  const exploreState = { query: '', page: 1, totalPages: 1, loaded: false };
+  const exploreState = { query: '', page: 1, totalPages: 1, loaded: false, token: 0, controller: null };
 
   function initExploreFilters() {
     const genreSel = $('exp-genre');
@@ -781,6 +781,39 @@
     } catch {}
   }
 
+  const normalizeSearch = (v) => String(v || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+  function rankSearchResults(results, q) {
+    const yearMatch = q.match(/\b(19|20)\d{2}\b/);
+    const year = yearMatch ? yearMatch[0] : '';
+    const needle = normalizeSearch(year ? q.replace(year, '') : q);
+    const score = (x) => {
+      const titles = [x.title, x.name, x.original_title, x.original_name].map(normalizeSearch).filter(Boolean);
+      let s = Math.min(40, Number(x.popularity) || 0);
+      s += (Number(x.vote_average) || 0) * 2 + Math.min(20, Math.log10((Number(x.vote_count) || 0) + 1) * 5);
+      if (titles.some((t) => t === needle)) s += 1000;
+      else if (titles.some((t) => t.startsWith(needle))) s += 600;
+      else if (titles.some((t) => t.split(' ').some((w) => w.startsWith(needle)))) s += 350;
+      else if (titles.some((t) => t.includes(needle))) s += 180;
+      if (year && String(x.release_date || x.first_air_date || '').startsWith(year)) s += 250;
+      if (x.poster_path || x.profile_path) s += 25; else s -= 40;
+      if (x.media_type === 'movie' || x.media_type === 'tv') {
+        if (St.isWatched(x.id, x.media_type)) s += 30;
+        if (St.isInWatchlist(x.id, x.media_type)) s += 45;
+      }
+      if (x.media_type === 'person' && St.isFollowed(x.id)) s += 80;
+      return s;
+    };
+    const seen = new Set();
+    return (results || [])
+      .filter((x) => {
+        const k = `${x.media_type || ''}:${x.id}`;
+        if (seen.has(k)) return false;
+        seen.add(k);
+        return true;
+      })
+      .sort((x, y) => score(y) - score(x));
+  }
+
   async function runExplore(page = 1) {
     exploreState.loaded = true;
     exploreState.page = page;
@@ -790,7 +823,11 @@
     const sagaWrap = $('explore-saga-wrap');
     const q = exploreState.query.trim();
 
-    if (page === 1) {
+    const token = ++exploreState.token;
+    exploreState.controller?.abort();
+    exploreState.controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    document.body.classList.toggle('is-searching', Boolean(q));
+    if (page === 1 && !grid.children.length) {
       grid.innerHTML = '<p class="muted">Ricerca in corso…</p>';
       peopleWrap.classList.add('hidden');
       peopleGrid.innerHTML = '';
@@ -806,11 +843,13 @@
       if (q) {
         $('explore-title').textContent = `Risultati per "${q}"`;
         $('explore-subtitle').textContent = 'Film, serie TV, attori e registi.';
-        res = await Api.searchMulti(q, page);
+        res = await Api.searchMulti(q, page, exploreState.controller?.signal);
+        if (token !== exploreState.token) return;
+        res = Object.assign({}, res, { results: rankSearchResults(res.results, q) });
         const people = (res.results || []).filter((x) => x.media_type === 'person');
         if (page === 1 && people.length) {
           peopleWrap.classList.remove('hidden');
-          for (const p of people.slice(0, 12)) peopleGrid.appendChild(createPersonCard(p));
+          for (const p of people.slice(0, 6)) peopleGrid.appendChild(createPersonCard(p));
         }
         if (page === 1) {
           const topMovie = (res.results || []).find((x) => x.media_type === 'movie');
@@ -831,6 +870,7 @@
           else params.primary_release_year = $('exp-year').value;
         }
         res = await Api.discover(type, params);
+        if (token !== exploreState.token) return;
       }
 
       exploreState.totalPages = Number(res.total_pages) || 1;
@@ -842,8 +882,9 @@
         for (const it of items) grid.appendChild(createMediaCard(it, { type: q ? mediaTypeOf(it) : $('exp-type').value }));
       }
       $('exp-load-more').classList.toggle('hidden', page >= exploreState.totalPages);
-    } catch {
-      grid.innerHTML = '<div class="empty"><h3>Errore nel caricamento</h3><p>Riprova tra qualche secondo.</p></div>';
+    } catch (err) {
+      if (err?.name === 'AbortError' || token !== exploreState.token) return;
+      if (!grid.children.length) grid.innerHTML = '<div class="empty"><h3>Errore nel caricamento</h3><p>Riprova tra qualche secondo.</p></div>';
     }
   }
 
@@ -2135,6 +2176,7 @@
       if (q.length === 0) {
         if (activeView === 'explore' && exploreState.query) {
           exploreState.query = '';
+          document.body.classList.remove('is-searching');
           switchView(previousViewBeforeSearch || 'home');
         }
         return;
@@ -2145,7 +2187,7 @@
         exploreState.query = q;
         if (activeView !== 'explore') switchView('explore');
         runExplore(1);
-      }, 240);
+      }, 180);
     });
 
     searchInput?.addEventListener('keydown', (e) => {
