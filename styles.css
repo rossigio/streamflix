@@ -2262,3 +2262,5 @@ body.modal-open .bottom-nav,body.modal-open .onboarding-banner{display:none!impo
 
 .watched-main-tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:14px 0}.watched-dropdown{margin:18px 0}.watched-dropdown>summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;font-weight:900;letter-spacing:.06em;color:#ff5b66;padding:14px 16px;background:#1b1b24;border:1px solid #30303c;border-radius:16px}.watched-dropdown>summary::-webkit-details-marker{display:none}.dropdown-state{color:#fff;background:#2c2c38;padding:6px 12px;border-radius:999px;letter-spacing:0}.watched-more-filters{margin:10px 0}.watched-more-filters>summary{display:none}
 @media(max-width:640px){.watched-main-tabs{grid-template-columns:repeat(4,1fr)}.watched-main-tabs .watched-type-btn{padding:12px 4px;font-size:14px}}
+
+.card-quick-actions{display:none!important}
