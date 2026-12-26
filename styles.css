@@ -2046,3 +2046,16 @@ body.player-open { overflow: hidden; }
   }
   .continue-card { min-width: 0; }
 }
+
+/* Instant search mobile: results first, filters/quick strip out of the way. */
+@media (max-width: 720px) {
+  body.is-searching .mobile-quick-strip,
+  body.is-searching #view-explore .filters-bar,
+  body.is-searching #explore-subtitle { display: none !important; }
+  body.is-searching #view-explore.active { display: flex; flex-direction: column; }
+  body.is-searching #explore-grid { order: 2; }
+  body.is-searching #explore-people-wrap { order: 3; }
+  body.is-searching #explore-saga-wrap { order: 4; }
+  body.is-searching .section-head { padding: 10px 0 8px; }
+  body.is-searching .section-head h1 { font-size: 20px; }
+}
