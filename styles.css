@@ -2184,3 +2184,8 @@ input, select, textarea { font-size: 16px; }
   .brand { font-size:18px !important; }
   .nav-right .icon-btn { width:38px; height:38px; min-width:38px; }
 }
+
+.bottom-nav .bottom-nav-btn { color:#b8b8c2 !important; }
+.bottom-nav .bottom-nav-btn.active { color:#fff !important; }
+body.modal-open .bottom-nav { visibility:hidden; }
+.modal-overlay { padding-bottom: calc(24px + env(safe-area-inset-bottom)); }

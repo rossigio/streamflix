@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://api.themoviedb.org" crossorigin />
   <link rel="preconnect" href="https://image.tmdb.org" crossorigin />
   <link rel="manifest" href="manifest.json" />
-  <link rel="stylesheet" href="styles.css?v=9" />
+  <link rel="stylesheet" href="styles.css?v=28" />
 </head>
 <body>
   <header class="navbar" id="navbar">
@@ -430,7 +430,7 @@
 
         <div class="settings-group">
           <label for="setting-api-key">Chiave API TMDB (opzionale)</label>
-          <input id="setting-api-key" class="input" type="text" placeholder="Usa chiave predefinita" />
+          <input id="setting-api-key" class="input" type="password" autocomplete="off" placeholder="Usa chiave predefinita" />
           <div class="settings-actions">
             <button type="button" id="btn-save-key" class="btn btn-white btn-sm">Salva chiave</button>
             <button type="button" id="btn-reset-key" class="btn btn-ghost btn-sm">Ripristina predefinita</button>
@@ -614,10 +614,10 @@
     </button>
   </nav>
 
-  <script src="js/storage.js?v=9" defer></script>
-  <script src="js/tmdb.js?v=9" defer></script>
-  <script src="js/player.js?v=9" defer></script>
-  <script src="js/app.js?v=9" defer></script>
+  <script src="js/storage.js?v=28" defer></script>
+  <script src="js/tmdb.js?v=28" defer></script>
+  <script src="js/player.js?v=28" defer></script>
+  <script src="js/app.js?v=28" defer></script>
   <script>
     if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) {
       window.addEventListener('load', () => {
