@@ -1722,7 +1722,9 @@
       };
       for (const c of p.combined_credits?.cast || []) pushCredit(c, 'cast', c.character || 'Attore / Attrice');
       for (const c of p.combined_credits?.crew || []) pushCredit(c, c.job === 'Director' ? 'director' : 'other', c.job || 'Crew');
-      personState.filmo = Array.from(map.values()).filter((c) => c.poster_path || c.backdrop_path || (c.vote_count || 0) > 0);
+      const roleIt={'Himself':'Se stesso','Herself':'Se stessa','Self':'Se stesso','Thanks':'Ringraziamenti','Music':'Musica','Original Music Composer':'Colonna sonora originale','Director':'Regia','Writer':'Sceneggiatura','Producer':'Produzione'};
+      personState.filmo = Array.from(map.values()).map(c=>({...c,_roles:c._roles.map(x=>roleIt[x]||x)})).filter((c) => (c.poster_path || c.backdrop_path || (c.vote_count || 0) > 0) && (!p.birthday || !yearOf(c) || Number(yearOf(c))>=Number(String(p.birthday).slice(0,4))));
+      if(!p.profile_path){const fallback=personState.filmo.find(c=>c.backdrop_path)||personState.filmo.find(c=>c.poster_path);if(fallback)$('person-photo').innerHTML=`<img src="${esc(Api.imgUrl(fallback.backdrop_path||fallback.poster_path,'w500'))}" alt="${esc(p.name||'')}" /><span class="person-initials">${esc(initialsOf(p.name||seed?.name||''))}</span>`;}
       populatePersonFilters();
       renderPersonFilmo();
     } catch {
