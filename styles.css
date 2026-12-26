@@ -2095,3 +2095,9 @@ body.is-searching #btn-open-settings { visibility: hidden !important; }
   .nav-left { gap: 14px; }
   .nav-link { padding-inline: 10px; }
 }
+
+.genre-stats { margin: 18px 0; padding: 16px; border: 1px solid var(--border); border-radius: 16px; background: rgba(255,255,255,.03); }
+.genre-stat-row { display: grid; grid-template-columns: minmax(110px, 180px) 1fr 58px; align-items: center; gap: 12px; margin: 10px 0; }
+.genre-stat-track { height: 12px; border-radius: 999px; background: rgba(255,255,255,.10); overflow: hidden; }
+.genre-stat-fill { height: 100%; border-radius: inherit; background: linear-gradient(90deg, #e50914, #ff6b35); }
+@media (max-width: 720px) { .genre-stat-row { grid-template-columns: 96px 1fr 54px; gap: 8px; font-size: 13px; } }
