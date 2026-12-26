@@ -37,6 +37,7 @@
     if ($('mcount-watched')) $('mcount-watched').textContent = wCount;
     if ($('mcount-watchlist')) $('mcount-watchlist').textContent = wlCount;
     if ($('mcount-followed')) $('mcount-followed').textContent = fCount;
+    if ($('hcount-followed')) $('hcount-followed').textContent = fCount;
     updateNavSyncDot();
   }
 
@@ -2235,6 +2236,14 @@
       if (pill) switchView(pill.dataset.view);
     });
     $('btn-mqs-recommend')?.addEventListener('click', openRecommend);
+    document.querySelectorAll('.header-shortcut[data-view]').forEach((btn) => btn.addEventListener('click', () => switchView(btn.dataset.view)));
+    document.querySelectorAll('#watched-chips .watched-chip').forEach((chip) => chip.addEventListener('click', () => {
+      document.querySelectorAll('#watched-chips .watched-chip').forEach((c) => c.classList.toggle('active', c === chip));
+      const v = chip.dataset.chip;
+      $('watched-filter-type').value = (v === 'movie' || v === 'tv') ? v : 'all';
+      $('watched-filter-status').value = ['in-progress','favorites','unrated'].includes(v) ? v : 'all';
+      renderWatched();
+    }));
 
     // Auto-hiding compact navbar on scroll
     const navbar = $('navbar');
