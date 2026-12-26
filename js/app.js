@@ -31,10 +31,10 @@
     const wCount = String(St.getWatched().length);
     const wlCount = String(St.getWatchlist().length);
     const fCount = String(St.getFollowed().length);
-    $('count-watched').textContent = wCount;
+    $('count-watched').textContent = wCount + St.getContinueWatching().filter(x=>x.type==='tv'&&!St.isWatched(x.id,'tv')).length;
     $('count-watchlist').textContent = wlCount;
     $('count-followed').textContent = fCount;
-    if ($('mcount-watched')) $('mcount-watched').textContent = wCount;
+    if ($('mcount-watched')) $('mcount-watched').textContent = wCount + St.getContinueWatching().filter(x=>x.type==='tv'&&!St.isWatched(x.id,'tv')).length;
     if ($('mcount-watchlist')) $('mcount-watchlist').textContent = wlCount;
     if ($('mcount-followed')) $('mcount-followed').textContent = fCount;
     if ($('hcount-followed')) $('hcount-followed').textContent = fCount;
