@@ -2225,3 +2225,14 @@ body:has(.modal-overlay:not(.hidden)) .onboarding-banner{display:none!important}
 .saga-group-part.is-next .saga-part-state{background:var(--accent);color:#fff}
 .incomplete-sagas-list,.incomplete-saga-card{max-width:100%;box-sizing:border-box}
 @media(max-width:640px){.incomplete-saga-title,.incomplete-saga-next{white-space:normal}.saga-group-part{padding:9px}}
+
+html,body,button,summary,.card,.saga-group-card,.saga-group-part,.modal-overlay,.modal-box,.bottom-nav{touch-action:manipulation!important;-webkit-tap-highlight-color:transparent}
+.modal-overlay{z-index:1400!important;padding:calc(12px + env(safe-area-inset-top)) 10px calc(18px + env(safe-area-inset-bottom))!important}
+.modal-person-overlay{z-index:1450!important}
+.modal-close{position:fixed!important;top:calc(12px + env(safe-area-inset-top))!important;right:14px!important;z-index:1500!important;width:48px!important;height:48px!important;font-size:28px!important;background:rgba(0,0,0,.88)!important;border:1px solid rgba(255,255,255,.35)!important}
+body.modal-open .bottom-nav,body.modal-open .onboarding-banner{display:none!important}
+.incomplete-sagas-list{grid-template-columns:1fr!important}
+.saga-group-card{padding:10px!important}
+.saga-group-card summary{min-height:64px}
+.saga-group-parts{margin-top:10px}
+@media(max-width:640px){.modal-detail-box{border-radius:16px}.detail-hero{min-height:210px}.detail-body{padding:16px 14px 28px}.incomplete-saga-poster{width:46px}}
