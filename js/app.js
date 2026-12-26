@@ -1056,6 +1056,21 @@
     $('watched-stats').innerHTML = `<span class="pill pill-green">${allList.length} titoli visti</span>`;
 
     renderIncompleteSagas(allList);
+    // Genre percentages (point 3): split each title equally among its genres.
+    const genreBase = typeFilter === 'all' ? allList : allList.filter((x) => x.type === typeFilter);
+    const genreWeights = new Map();
+    for (const item of genreBase) {
+      const gids = (item.genre_ids || []).filter((g) => Api.GENRE_NAMES[Number(g)]);
+      if (!gids.length) continue;
+      for (const gid of gids) genreWeights.set(Number(gid), (genreWeights.get(Number(gid)) || 0) + 1 / gids.length);
+    }
+    const genreTotal = Array.from(genreWeights.values()).reduce((s, v) => s + v, 0);
+    const genreRows = Array.from(genreWeights.entries())
+      .map(([gid, weight]) => ({ name: Api.GENRE_NAMES[gid], pct: genreTotal ? (weight / genreTotal) * 100 : 0 }))
+      .sort((x, y) => y.pct - x.pct);
+    $('genre-stats-bars').innerHTML = genreRows.length
+      ? genreRows.map((g) => `<div class="genre-stat-row"><span class="genre-stat-name">${esc(g.name)}</span><div class="genre-stat-track"><div class="genre-stat-fill" style="width:${Math.max(2, g.pct).toFixed(1)}%"></div></div><strong>${g.pct.toFixed(1).replace('.', ',')}%</strong></div>`).join('')
+      : '<p class="muted small">Segna alcuni titoli come visti per vedere le percentuali per genere.</p>';
 
     if (typeFilter !== 'all') list = list.filter((x) => x.type === typeFilter);
     if (sortBy === 'tmdb') list.sort((a, b) => (Number(b.vote_average) || 0) - (Number(a.vote_average) || 0));
