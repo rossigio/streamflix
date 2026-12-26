@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://api.themoviedb.org" crossorigin />
   <link rel="preconnect" href="https://image.tmdb.org" crossorigin />
   <link rel="manifest" href="manifest.json" />
-  <link rel="stylesheet" href="styles.css?v=59" />
+  <link rel="stylesheet" href="styles.css?v=60" />
 </head>
 <body>
   <header class="navbar" id="navbar">
@@ -132,25 +132,25 @@
         <button type="button" class="watched-type-btn active" data-main-filter="all">Tutto</button>
         <button type="button" class="watched-type-btn" data-main-filter="progress">Da finire</button>
         <button type="button" class="watched-type-btn" data-main-filter="finished">Finiti</button>
-        <button type="button" class="watched-type-btn" id="watched-more-filters-btn">Altri filtri</button>
+        <button type="button" class="watched-type-btn" id="watched-more-filters-btn">Filtri ⌄</button>
       </div>
+      <div id="watched-active-filters" class="watched-active-filters hidden"></div>
       <details id="watched-more-filters" class="watched-more-filters"><summary>Altri filtri</summary>
-        <div class="filters-bar">
-          <select id="watched-filter-status" class="select"><option value="all">Tutti gli stati</option><option value="in-progress">Da finire</option><option value="favorites">Preferiti voto 8-10</option><option value="unrated">Da votare</option></select>
-          <select id="watched-filter-type" class="select"><option value="all">Film e serie</option><option value="movie">Solo Film</option><option value="tv">Solo Serie TV</option></select>
-          <select id="watched-sort" class="select"><option value="recent">Visti di recente</option><option value="tmdb">Voto del pubblico</option><option value="year">Anno di uscita</option><option value="myrating">Il mio voto</option><option value="title">Titolo A-Z</option></select>
-        </div>
-        <div class="watched-type-toggle" id="watched-type-toggle"><button type="button" class="watched-type-btn active" data-type-filter="all">Film e serie</button><button type="button" class="watched-type-btn" data-type-filter="movie">Film</button><button type="button" class="watched-type-btn" data-type-filter="tv">Serie TV</button></div>
-        <div class="watched-chips" id="watched-chips"><button type="button" class="watched-chip" data-chip="in-progress">Da finire</button><button type="button" class="watched-chip" data-chip="favorites">Preferiti 8-10</button><button type="button" class="watched-chip" data-chip="unrated">Da votare</button></div>
-        <div class="watched-type-toggle" id="watched-group-toggle"><button type="button" class="watched-type-btn active" data-group-mode="grouped">Saga unita</button><button type="button" class="watched-type-btn" data-group-mode="all">Singoli film saga</button></div>
+        <div class="filter-panel-head"><strong>Altri filtri</strong><button type="button" id="watched-reset-filters">Azzera</button></div>
+        <div class="filter-group"><span>Tipo</span><div class="watched-type-toggle" id="watched-type-toggle"><button type="button" class="watched-type-btn active" data-type-filter="all">Tutti</button><button type="button" class="watched-type-btn" data-type-filter="movie">Film</button><button type="button" class="watched-type-btn" data-type-filter="tv">Serie TV</button></div></div>
+        <div class="filter-group"><span>Stato</span><div class="watched-chips" id="watched-chips"><button type="button" class="watched-chip active" data-chip="all">Tutti</button><button type="button" class="watched-chip" data-chip="favorites">Preferiti 8-10</button><button type="button" class="watched-chip" data-chip="unrated">Da votare</button></div></div>
+        <div class="filter-group"><span>Saghe</span><div class="watched-type-toggle" id="watched-group-toggle"><button type="button" class="watched-type-btn active" data-group-mode="grouped">Unite</button><button type="button" class="watched-type-btn" data-group-mode="all">Singoli film</button></div></div>
+        <label class="filter-sort">Ordina <select id="watched-sort" class="select"><option value="recent">Visti di recente</option><option value="myrating">Il mio voto</option><option value="tmdb">Voto del pubblico</option><option value="year">Anno di uscita</option><option value="title">Titolo A-Z</option></select></label>
+        <select id="watched-filter-status" class="hidden"><option value="all">Tutti</option><option value="in-progress">Da finire</option><option value="favorites">Preferiti</option><option value="unrated">Da votare</option></select>
+        <select id="watched-filter-type" class="hidden"><option value="all">Tutti</option><option value="movie">Film</option><option value="tv">Serie TV</option></select>
       </details>
-      <details id="watched-progress-section" class="watched-dropdown" open><summary><span>DA FINIRE</span><span class="dropdown-state">⌄ Aperto</span></summary>
+      <details id="watched-progress-section" class="watched-dropdown" open><summary><span>DA FINIRE <em class="dropdown-count" id="count-progress-section">0</em></span><span class="dropdown-state">⌄ Aperto</span></summary>
         <div id="watched-progress-wrap" class="hidden"><div id="watched-progress-list"></div></div>
       </details>
-      <details id="watched-sagas-section" class="watched-dropdown" open><summary><span>SAGHE DA FINIRE</span><span class="dropdown-state">⌄ Aperto</span></summary>
+      <details id="watched-sagas-section" class="watched-dropdown" open><summary><span>SAGHE DA FINIRE <em class="dropdown-count" id="count-sagas-section">0</em></span><span class="dropdown-state">⌄ Aperto</span></summary>
         <div id="watched-sagas-wrap" class="explore-saga-wrap hidden"><div id="watched-sagas-list" class="incomplete-sagas-list"></div></div>
       </details>
-      <details id="watched-finished-section" class="watched-dropdown"><summary><span>FINITI</span><span class="dropdown-state">› Chiuso</span></summary>
+      <details id="watched-finished-section" class="watched-dropdown"><summary><span>FINITI <em class="dropdown-count" id="count-finished-section">0</em></span><span class="dropdown-state">› Chiuso</span></summary>
         <div id="watched-grid" class="cards-grid"></div>
         <details id="genre-stats" class="genre-stats"><summary><span>Generi che guardi più spesso</span></summary><div id="genre-stats-bars"></div></details>
       </details>
@@ -402,7 +402,7 @@
     <div class="modal-box modal-settings-box">
       <button type="button" class="modal-close" id="btn-close-settings" aria-label="Chiudi">&times;</button>
       <div class="settings-inner">
-        <h2>Backup e impostazioni</h2><p class="muted small">Versione app v59</p><h3>Titoli non interessati</h3><div id="not-interested-list"></div>
+        <h2>Backup e impostazioni</h2><p class="muted small">Versione app v60</p><h3>Titoli non interessati</h3><div id="not-interested-list"></div>
         <p class="muted">Tutti i tuoi film visti, voti e persone seguite sono salvati nel browser (<code>localStorage</code>).</p>
 
         <div class="settings-group">
@@ -591,10 +591,10 @@
     </button>
   </nav>
 
-  <script src="js/storage.js?v=59" defer></script>
-  <script src="js/tmdb.js?v=59" defer></script>
-  <script src="js/player.js?v=59" defer></script>
-  <script src="js/app.js?v=59" defer></script>
+  <script src="js/storage.js?v=60" defer></script>
+  <script src="js/tmdb.js?v=60" defer></script>
+  <script src="js/player.js?v=60" defer></script>
+  <script src="js/app.js?v=60" defer></script>
   <script>
     if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) {
       window.addEventListener('load', () => {
