@@ -4,7 +4,7 @@
   const DEFAULT_API_KEY = 'adc5047f27e588c9347087931a696cf4';
   const BASE = 'https://api.themoviedb.org/3';
   const IMG = 'https://image.tmdb.org/t/p';
-  const CACHE_PREFIX = 'sf_tmdb_c2_';
+  const CACHE_PREFIX = 'sf_tmdb_c3_';
   const DEFAULT_TTL = 6 * 60 * 60 * 1000;   // 6 ore
   const LONG_TTL = 24 * 60 * 60 * 1000;     // 24 ore
   const mem = new Map();
@@ -162,10 +162,21 @@
     const out = [];
     for (const chunk of chunks) {
       const url = 'https://api.mymemory.translated.net/get?q=' + encodeURIComponent(chunk) + '&langpair=en|it';
-      const resp = await fetch(url);
-      if (!resp.ok) throw new Error('Traduzione non disponibile');
-      const data = await resp.json();
-      const translated = String(data?.responseData?.translatedText || '').trim();
+      let translated = '';
+      try {
+        const resp = await fetch(url);
+        if (!resp.ok) throw new Error('Traduzione non disponibile');
+        const data = await resp.json();
+        translated = String(data?.responseData?.translatedText || '').trim();
+        if (/QUERY LENGTH LIMIT|INVALID|ERROR/i.test(translated)) translated = '';
+      } catch {}
+      if (!translated) {
+        const gUrl = 'https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=it&dt=t&q=' + encodeURIComponent(chunk);
+        const gResp = await fetch(gUrl);
+        if (!gResp.ok) throw new Error('Traduzione non disponibile');
+        const gData = await gResp.json();
+        translated = (Array.isArray(gData?.[0]) ? gData[0].map((part) => part?.[0] || '').join('') : '').trim();
+      }
       if (!translated) throw new Error('Traduzione vuota');
       out.push(translated);
     }

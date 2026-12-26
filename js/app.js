@@ -801,12 +801,15 @@
         if (St.isInWatchlist(x.id, x.media_type)) s += 45;
       }
       if (x.media_type === 'person' && St.isFollowed(x.id)) s += 80;
+      if (x.media_type === 'person' && titles.some((t) => t === needle)) s += 2000;
       return s;
     };
     const seen = new Set();
     return (results || [])
       .filter((x) => {
-        const k = `${x.media_type || ''}:${x.id}`;
+        const k = x.media_type === 'person'
+          ? `person:${normalizeSearch(x.name)}:${x.profile_path || ''}`
+          : `${x.media_type || ''}:${x.id}`;
         if (seen.has(k)) return false;
         seen.add(k);
         return true;
@@ -1594,12 +1597,17 @@
       if (p.profile_path) $('person-photo').innerHTML = `<img src="${esc(Api.imgUrl(p.profile_path, 'w300'))}" alt="${esc(p.name)}" />`;
       const chips = [];
       if (p.known_for_department) chips.push(`<span class="pill">${esc(DEPT_IT[p.known_for_department] || p.known_for_department)}</span>`);
-      if (p.birthday) chips.push(`<span class="pill">Nato/a: ${esc(p.birthday)}</span>`);
-      if (p.place_of_birth) chips.push(`<span class="pill">${esc(p.place_of_birth)}</span>`);
+      if (p.birthday) {
+        const d = new Date(`${p.birthday}T12:00:00`);
+        const label = Number(p.gender) === 1 ? 'Nata il' : Number(p.gender) === 2 ? 'Nato il' : 'Nato/a il';
+        const formatted = Number.isNaN(d.getTime()) ? p.birthday : d.toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' });
+        chips.push(`<span class="pill">${label} ${esc(formatted)}</span>`);
+      }
+      if (p.place_of_birth) chips.push(`<span class="pill">${esc(String(p.place_of_birth).replace(/\bUSA\b/g, 'Stati Uniti'))}</span>`);
       $('person-meta').innerHTML = chips.join('');
 
       const bio = $('person-bio');
-      const text = String(p.biography || '').trim();
+      const text = String(p.biography || '').replace(/\s*Description above from the Wikipedia article[\s\S]*$/i, '').trim();
       bio.textContent = text ? (p._bioTranslated ? `${text}\n\nTraduzione automatica.` : p._bioEn ? `${text} (in inglese)` : text) : 'Biografia non disponibile.';
       const isLong = text.length > 320;
       bio.classList.toggle('is-clamped', isLong);
