@@ -983,7 +983,7 @@
     wrap.classList.remove('hidden');
   }
 
-  let sagasCacheAt = 0; let sagaWatchedIds=new Set(); let sagaRerendering=false; let watchedGroupMode=localStorage.getItem('sf_watched_group_mode')||'grouped';
+  let sagasCacheAt = 0; let sagaWatchedIds=new Set(); let sagaRerendering=false; let currentDetailSaga=null; let watchedGroupMode=localStorage.getItem('sf_watched_group_mode')||'grouped';
   let sagasCacheKey = '';
   async function renderIncompleteSagas(allList) {
     const token = ++sagasToken;
@@ -1362,13 +1362,12 @@
       actions.appendChild(mkBtn(watched ? '✓ Già visto' : '+ Segna come visto', watched ? 'btn-active' : 'btn-white', () => {
         const now = St.toggleWatched(itemData, type);
         updateNavCounts();
-        toast(now ? 'Segnato come visto' : 'Rimosso da Già visti');
-        renderActionsAndRating(itemData);
+        toast(now ? 'Segnato come visto' : 'Rimosso da Già visti'); if(currentDetailSaga){const seen=currentDetailSaga.parts.filter(p=>St.isWatched(p.id,'movie')).length;$('detail-saga-progress').textContent=`${seen} / ${currentDetailSaga.parts.length} visti`;renderSagaCards($('detail-saga-grid'),currentDetailSaga.parts,currentDetailSaga.id);} renderActionsAndRating(itemData);
         if (activeView === 'watched') renderWatched();
         if (activeView === 'watchlist') renderWatchlist();
       }));
 
-      actions.appendChild(mkBtn(inList ? '✓ In Da vedere' : watched ? '✓ Già visto' : savedCw ? '▶ In corso' : '+ Da vedere', inList ? 'btn-active' : 'btn-ghost', () => {
+      actions.appendChild(mkBtn(inList ? '✓ In Da vedere' : '+ Da vedere', inList ? 'btn-active' : 'btn-ghost', () => {
         if(!St.isInWatchlist(id,type)&&(watched||savedCw)){toast(watched?'Già in Già visti: rimuovilo prima per metterlo in Da vedere':'È in Continua: finiscilo o rimuovilo prima');return;} const now = St.toggleWatchlist(itemData, type);
         updateNavCounts();
         toast(now ? 'Aggiunto a Da vedere' : 'Rimosso da Da vedere');
@@ -1560,7 +1559,7 @@
             const parts = col.parts.slice().sort((a, b) => String(a.release_date || '9999').localeCompare(String(b.release_date || '9999')));
             const seenCount = parts.filter((p) => St.isWatched(p.id, 'movie')).length;
             const cleanName = String(col.name || 'Ordine della saga').replace(/\s*[-–]?\s*Collezione$/i, '').trim();
-            $('detail-saga-title').textContent = `Saga: ${cleanName}`;
+            currentDetailSaga={parts,id}; $('detail-saga-title').textContent = `Saga: ${cleanName}`;
             $('detail-saga-progress').textContent = `${seenCount} / ${parts.length} visti`;
             renderSagaCards($('detail-saga-grid'), parts, id);
             $('detail-saga-section').classList.remove('hidden');
