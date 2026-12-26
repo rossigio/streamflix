@@ -1058,7 +1058,7 @@
             `<span class="incomplete-saga-next">${s.next ? `Prossimo #${s.nextNum}: ${esc(titleOf(s.next))}` : 'Saga completata'}</span>` +
           `</span>` +
         `</summary>` +
-        `<div class="saga-group-parts">${s.parts.map((p, i) => `<button type="button" class="saga-group-part" data-part-id="${p.id}">${St.isWatched(p.id, 'movie') ? '✓' : '○'} ${i + 1}. ${esc(titleOf(p))} (${esc(yearOf(p))})</button>`).join('')}</div>`;
+        `<div class="saga-group-parts">${s.parts.map((p, i) => { const watched=St.isWatched(p.id,'movie'); const isNext=s.next && Number(s.next.id)===Number(p.id); const state=watched?'Visto':isNext?'Prossimo':'Da vedere'; return `<button type="button" class="saga-group-part ${watched?'is-watched':''} ${isNext?'is-next':''}" data-part-id="${p.id}">${p.poster_path?`<img src="${esc(Api.imgUrl(p.poster_path,'w185'))}" alt="" loading="lazy" />`:''}<span class="saga-part-main"><span class="saga-part-title">${i+1}. ${esc(titleOf(p))}</span><span class="saga-part-meta">${esc(yearOf(p)||'In arrivo')} · ${state}</span></span><span class="saga-part-state">${watched?'✓ Visto':isNext?'▶ Prossimo':'○ Da vedere'}</span></button>`; }).join('')}</div>`;
       card.querySelectorAll('[data-part-id]').forEach((btn) => {
         btn.addEventListener('click', () => {
           const part = s.parts.find((p) => Number(p.id) === Number(btn.dataset.partId));
