@@ -1079,14 +1079,14 @@
     for(const it of items){
       const card=document.createElement('article');card.className='progress-series-card';
       const poster=it.poster_path?Api.imgUrl(it.poster_path,'w185'):'';
-      card.innerHTML=`${poster?`<img src="${esc(poster)}" alt="">`:''}<div class="progress-main"><strong>${esc(titleOf(it))}</strong><div class="muted small">Visto fino a ${(()=>{const w=[...(it.watchedEpisodes||[])].map(x=>x.split(':').map(Number)).sort((x,y)=>x[0]-y[0]||x[1]-y[1]);const last=w[w.length-1];return last?`S${last[0]}:E${last[1]}`:`S${it.season||1}:E${Math.max(1,(it.episode||1)-1)}`;})()} · Prossimo S${it.season||1}:E${it.episode||1}</div><div class="progress-meta muted small">Calcolo episodi…</div><div class="progress-bar"><div class="progress-fill" style="width:${Math.max(2,Number(it.progress)||2)}%"></div></div><div class="progress-actions"><button type="button" class="btn btn-white btn-sm" data-progress-open>Scheda</button><button type="button" class="btn btn-ghost btn-sm" data-progress-next>Segna prossimo visto</button></div></div>`;
+      card.innerHTML=`${poster?`<img src="${esc(poster)}" alt="">`:''}<div class="progress-main"><strong>${esc(titleOf(it))}</strong><div class="muted small">Visto fino a ${(()=>{const w=[...(it.watchedEpisodes||[])].map(x=>x.split(':').map(Number)).sort((x,y)=>x[0]-y[0]||x[1]-y[1]);const last=w[w.length-1];return last?`S${last[0]}:E${last[1]}`:`S${it.season||1}:E${Math.max(1,(it.episode||1)-1)}`;})()} · Prossimo S${it.season||1}:E${it.episode||1}</div><div class="progress-meta muted small">Calcolo episodi…</div><div class="progress-bar"><div class="progress-fill" style="width:${Math.max(2,Number(it.progress)||2)}%"></div></div><div class="progress-season muted small"></div><div class="progress-bar"><div class="progress-fill progress-season-fill" style="width:2%"></div></div><div class="progress-actions"><button type="button" class="btn btn-white btn-sm" data-progress-open>Dettagli</button><button type="button" class="btn btn-ghost btn-sm" data-progress-next>✓ Ho visto episodio ${it.episode||1}</button></div></div>`;
       card.querySelector('[data-progress-open]').onclick=()=>openDetail(it,'tv');
       card.querySelector('[data-progress-next]').onclick=()=>{const set=new Set(it.watchedEpisodes||[]);set.add(`${it.season||1}:${it.episode||1}`);St.saveContinueEntry({...it,episode:(Number(it.episode)||1)+1,watchedEpisodes:[...set],progress:0,currentTime:0,updatedAt:Date.now()});toast('Episodio segnato visto');renderWatched();};
       listEl.appendChild(card);
       try{const d=await Api.getDetails('tv',it.id);const seasons=(d.seasons||[]).filter(s=>s.season_number>0);const last=d.last_episode_to_air;let total=0,seasonTotal=0,before=0;for(const s of seasons){let count=Number(s.episode_count)||0;if(last&&s.season_number===last.season_number)count=Math.min(count,last.episode_number);if(last&&s.season_number>last.season_number)count=0;total+=count;if(s.season_number<(it.season||1))before+=count;if(s.season_number===(it.season||1))seasonTotal=count;}
         const seenSet=new Set(it.watchedEpisodes||[]);const seen=seenSet.size||Math.min(total,before+Math.max(0,(Number(it.episode)||1)-1));const seasonSeen=[...seenSet].filter(x=>Number(x.split(':')[0])===(it.season||1)).length||Math.max(0,(Number(it.episode)||1)-1);const pct=total?Math.round(seen/total*100):0;const spct=seasonTotal?Math.round(seasonSeen/seasonTotal*100):0;
         card.querySelector('.progress-meta').textContent=`Serie ${seen}/${total||'?'} episodi · ${pct}% · Stagione ${seasonSeen}/${seasonTotal||'?'} · ${spct}%`;
-        card.querySelector('.progress-fill').style.width=`${Math.max(2,pct)}%`;
+        card.querySelector('.progress-fill').style.width=`${Math.max(2,pct)}%`;card.querySelector('.progress-season').textContent=`Stagione ${it.season||1}: ${seasonSeen}/${seasonTotal||'?'} · ${spct}%`;card.querySelector('.progress-season-fill').style.width=`${Math.max(2,spct)}%`;
       }catch{card.querySelector('.progress-meta').textContent=`Progresso episodio ${Math.round(Number(it.progress)||0)}%`;}
     }
   }
@@ -1095,7 +1095,7 @@
     const sortBy = $('watched-sort').value;
     const allList = St.getWatched();
     let list = allList.slice();
-    $('watched-stats').innerHTML = `<span class="pill pill-green">${allList.length} completati · ${St.getContinueWatching().filter(x=>x.type==='tv').length} serie in corso</span>`;
+    $('watched-stats').innerHTML = `<span class="pill pill-green">${allList.length} finiti · ${St.getContinueWatching().filter(x=>x.type==='tv').length} da finire</span>`;
 
     renderIncompleteSagas(allList);
     // Genre percentages (point 3): split each title equally among its genres.
@@ -1131,7 +1131,7 @@
     else list.sort((a, b) => (b.watchedAt || 0) - (a.watchedAt || 0));
 
     if(watchedGroupMode==='grouped' && !watchedQuery && statusFilter==='all') list=list.filter(x=>!(x.type==='movie'&&sagaWatchedIds.has(Number(x.id))));
-    $('watched-stats').innerHTML = `<span class="pill pill-green">${allList.length} titoli visti · ${sagaWatchedIds.size} in saghe</span>`;
+    $('watched-stats').innerHTML = `<span class="pill pill-green">${allList.length} finiti · ${St.getContinueWatching().filter(x=>x.type==='tv').length} da finire</span>`;
     const grid = $('watched-grid');
     grid.innerHTML = '';
     if (!list.length && statusFilter!=='in-progress' && !St.getContinueWatching().some(x=>x.type==='tv')) {
@@ -2380,6 +2380,9 @@
       runExplore(1);
     });
 
+    document.querySelectorAll('#watched-main-tabs [data-main-filter]').forEach(b=>b.onclick=()=>{document.querySelectorAll('#watched-main-tabs [data-main-filter]').forEach(x=>x.classList.toggle('active',x===b));const v=b.dataset.mainFilter;$('watched-filter-status').value=v==='progress'?'in-progress':'all';$('watched-progress-section').open=v!=='finished';$('watched-sagas-section').open=v!=='finished';$('watched-finished-section').open=v==='finished';renderWatched();});
+    $('watched-more-filters-btn').onclick=()=>{$('watched-more-filters').open=!$('watched-more-filters').open;};
+    document.querySelectorAll('.watched-dropdown').forEach(sec=>sec.addEventListener('toggle',()=>{const st=sec.querySelector('.dropdown-state');if(st)st.textContent=sec.open?'⌄ Aperto':'› Chiuso';}));
     document.querySelectorAll('.modal-overlay > .modal-box > .modal-close').forEach(btn=>btn.closest('.modal-overlay').appendChild(btn)); document.querySelectorAll('#watched-group-toggle [data-group-mode]').forEach(b=>{b.classList.toggle('active',b.dataset.groupMode===watchedGroupMode);b.addEventListener('click',()=>{watchedGroupMode=b.dataset.groupMode;localStorage.setItem('sf_watched_group_mode',watchedGroupMode);document.querySelectorAll('.modal-overlay > .modal-box > .modal-close').forEach(btn=>btn.closest('.modal-overlay').appendChild(btn)); document.querySelectorAll('#watched-group-toggle [data-group-mode]').forEach(x=>x.classList.toggle('active',x===b));$('watched-sagas-wrap')?.classList.toggle('hidden',watchedGroupMode!=='grouped');renderWatched();});}); $('watched-filter-type').addEventListener('change', renderWatched);
     $('watched-search')?.addEventListener('input', renderWatched);
     $('watched-filter-status')?.addEventListener('change', renderWatched);
