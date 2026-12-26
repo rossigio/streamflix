@@ -2162,3 +2162,7 @@ input, select, textarea { font-size: 16px; }
   .nav-right { margin-left:auto; }
   #watched-filter-type, #watched-filter-status { display:none !important; }
 }
+
+.watched-type-toggle { display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px; padding:6px; margin:0 0 12px; border:1px solid rgba(255,255,255,.14); border-radius:999px; background:rgba(255,255,255,.05); }
+.watched-type-btn { border:0; border-radius:999px; padding:11px 10px; background:transparent; color:inherit; font-weight:800; }
+.watched-type-btn.active { background:#e50914; color:#fff; }
