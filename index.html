@@ -132,6 +132,13 @@
         <div class="stats-inline" id="watched-stats"></div>
       </div>
       <div class="filters-bar">
+        <input id="watched-search" class="select" type="search" placeholder="Cerca tra i visti…" aria-label="Cerca tra i visti" />
+        <select id="watched-filter-status" class="select">
+          <option value="all">Tutti gli stati</option>
+          <option value="in-progress">Serie in corso</option>
+          <option value="favorites">Preferiti voto 8-10</option>
+          <option value="unrated">Senza voto</option>
+        </select>
         <select id="watched-filter-type" class="select">
           <option value="all">Tutti</option>
           <option value="movie">Solo Film</option>
@@ -141,6 +148,8 @@
           <option value="recent">Più recenti</option>
           <option value="tmdb">Voto TMDB più alto</option>
           <option value="year">Anno di uscita</option>
+          <option value="myrating">Voto mio più alto</option>
+          <option value="title">Titolo A-Z</option>
         </select>
       </div>
       <div id="watched-sagas-wrap" class="explore-saga-wrap hidden">
