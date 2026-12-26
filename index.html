@@ -143,10 +143,6 @@
           <option value="year">Anno di uscita</option>
         </select>
       </div>
-      <section id="genre-stats" class="genre-stats" aria-label="Percentuali per genere">
-        <div class="detail-section-head"><h2>Generi visti</h2><span class="muted small">Percentuale dei titoli visti</span></div>
-        <div id="genre-stats-bars"></div>
-      </section>
       <div id="watched-sagas-wrap" class="explore-saga-wrap hidden">
         <div class="detail-section-head">
           <h2>Saghe in corso (prossimo film da vedere)</h2>
@@ -156,6 +152,10 @@
       </div>
 
       <div id="watched-grid" class="cards-grid"></div>
+      <details id="genre-stats" class="genre-stats">
+        <summary><span>Generi visti</span><span class="muted small">Percentuale dei titoli visti</span></summary>
+        <div id="genre-stats-bars"></div>
+      </details>
     </section>
 
     <!-- WATCHLIST -->
