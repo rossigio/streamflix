@@ -748,7 +748,15 @@
   }
 
   // Lightweight taste match computed from watched, ratings, feedback & watchlist
+  const matchCache = new Map();
   function computeMatch(item) {
+    const cacheKey = `${item.media_type || item.type || ''}:${item.id || ''}`;
+    if (item.id && matchCache.has(cacheKey)) return matchCache.get(cacheKey);
+    const result = computeMatchUncached(item);
+    if (item.id) matchCache.set(cacheKey, result);
+    return result;
+  }
+  function computeMatchUncached(item) {
     const genreScores = new Map();
     const maxWeight = () => Math.max(1, ...Array.from(genreScores.values()).map((v) => Math.abs(v)));
 

@@ -57,6 +57,8 @@
     activeView = view;
     document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.id === `view-${view}`));
     document.querySelectorAll('.nav-link').forEach((b) => b.classList.toggle('active', b.dataset.view === view));
+    $('modal-recommend')?.classList.add('hidden');
+    document.querySelector('.main')?.scrollTo({ top: 0 });
     document.querySelectorAll('.bottom-nav-btn[data-bnav]').forEach((b) => b.classList.toggle('active', b.dataset.bnav === view));
     document.querySelectorAll('.mqs-pill[data-view]').forEach((b) => b.classList.toggle('active', b.dataset.view === view));
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -832,7 +834,7 @@
     exploreState.controller?.abort();
     exploreState.controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
     document.body.classList.toggle('is-searching', Boolean(q));
-    if (page === 1 && !grid.children.length) {
+    if (page === 1) {
       grid.innerHTML = '<p class="muted">Ricerca in corso…</p>';
       peopleWrap.classList.add('hidden');
       peopleGrid.innerHTML = '';
@@ -1098,10 +1100,11 @@
     else if (sortBy === 'title') list.sort((a, b) => titleOf(a).localeCompare(titleOf(b), 'it'));
     else list.sort((a, b) => (b.watchedAt || 0) - (a.watchedAt || 0));
 
+    $('watched-stats').innerHTML = `<span class="pill pill-green">${list.length} di ${allList.length} titoli visti</span>`;
     const grid = $('watched-grid');
     grid.innerHTML = '';
     if (!list.length) {
-      grid.innerHTML = '<div class="empty"><h3>Ancora nessun titolo visto</h3><p>Apri un film o una serie TV e clicca "Segna come visto".</p></div>';
+      grid.innerHTML = `<div class="empty"><h3>${allList.length ? 'Nessun titolo con questi filtri' : 'Ancora nessun titolo visto'}</h3><p>${allList.length ? 'Prova a cambiare ricerca o filtro.' : 'Apri un film o una serie TV e clicca Segna come visto.'}</p></div>`;
       return;
     }
     for (const it of list) grid.appendChild(createMediaCard(it, { type: it.type }));
