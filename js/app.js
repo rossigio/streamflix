@@ -73,6 +73,7 @@
     const year = yearOf(item);
     const poster = item.poster_path ? Api.imgUrl(item.poster_path, 'w342') : '';
     const watched = St.isWatched(item.id, type);
+    const tvProgress = type === 'tv' ? St.getContinueWatching().find((x) => Number(x.id) === Number(item.id) && x.type === 'tv') : null;
     const inList = St.isInWatchlist(item.id, type);
     const tmdbVote = Number(item.vote_average) || 0;
     const match = St.computeMatch(item);
@@ -88,7 +89,7 @@
       `<div class="card-poster">` +
         (poster ? `<img src="${esc(poster)}" alt="${esc(title)}" loading="lazy" decoding="async" />` : `<div class="card-noposter">${esc(title)}</div>`) +
         `<span class="badge-tl">${type === 'tv' ? 'Serie TV' : 'Film'}</span>` +
-        (relBadge ? `<span class="badge-release ${esc(relClass)}">${esc(relBadge)}</span>` : (watched ? `<span class="badge-tr">✓ Visto</span>` : '')) +
+        (relBadge ? `<span class="badge-release ${esc(relClass)}">${esc(relBadge)}</span>` : (tvProgress ? `<span class="badge-tr">▶ S${tvProgress.season || 1}:E${tvProgress.episode || 1}</span>` : (watched ? `<span class="badge-tr">✓ Visto</span>` : ''))) +
         (tmdbVote > 0 ? `<span class="badge-bl">★ ${tmdbVote.toFixed(1)}</span>` : '') +
         `<span class="badge-br">${match}%</span>` +
         `<div class="card-quick-actions">` +
@@ -1448,7 +1449,7 @@
                 </div>
                 <div class="episode-actions">
                   <button type="button" class="btn btn-red btn-sm" ${isFuture ? 'disabled' : ''}>▶ Guarda</button>
-                  <button type="button" class="btn btn-ghost btn-sm episode-watched-btn" ${isFuture ? 'disabled' : ''}>${isWatched ? '✓ Visto' : 'Segna visto'}</button>
+                  <button type="button" class="btn btn-ghost btn-sm episode-watched-btn" ${isFuture ? 'disabled' : ''}>${isWatched ? '✓ Visto fino a qui' : 'Ho visto fino a qui'}</button>
                 </div>
               `;
               row.querySelector('.episode-watched-btn')?.addEventListener('click', (ev) => {
@@ -1456,15 +1457,30 @@
                 const cur = St.getContinueWatching().find((x) => Number(x.id) === id && x.type === 'tv') || {};
                 const set = new Set(cur.watchedEpisodes || []);
                 const key = `${sNum}:${ep.episode_number}`;
-                if (set.has(key)) set.delete(key); else set.add(key);
+                const wasWatched = set.has(key);
+                if (wasWatched) {
+                  set.delete(key);
+                } else {
+                  // "Ho visto fino a qui": everything before is logically watched.
+                  for (const season of seasons) {
+                    if (season.season_number < sNum) {
+                      for (let n = 1; n <= (season.episode_count || 0); n++) set.add(`${season.season_number}:${n}`);
+                    }
+                  }
+                  for (const prev of eps) {
+                    if (prev.episode_number <= ep.episode_number && !(prev.air_date && new Date(prev.air_date) > new Date())) {
+                      set.add(`${sNum}:${prev.episode_number}`);
+                    }
+                  }
+                }
                 const nextEp = eps.find((x) => x.episode_number > ep.episode_number && !(x.air_date && new Date(x.air_date) > new Date()));
                 St.saveContinueEntry(Object.assign({}, data, cur, {
                   id, type: 'tv',
-                  season: set.has(key) && nextEp ? sNum : (cur.season || sNum),
-                  episode: set.has(key) && nextEp ? nextEp.episode_number : (cur.episode || ep.episode_number),
-                  episodeTitle: set.has(key) && nextEp ? (nextEp.name || '') : (cur.episodeTitle || ep.name || ''),
+                  season: !wasWatched && nextEp ? sNum : (cur.season || sNum),
+                  episode: !wasWatched && nextEp ? nextEp.episode_number : (cur.episode || ep.episode_number),
+                  episodeTitle: !wasWatched && nextEp ? (nextEp.name || '') : (cur.episodeTitle || ep.name || ''),
                   watchedEpisodes: Array.from(set),
-                  currentTime: set.has(key) && nextEp ? 0 : (cur.currentTime || 0)
+                  currentTime: !wasWatched && nextEp ? 0 : (cur.currentTime || 0)
                 }));
                 loadSeasonEps(sNum);
                 refreshHomeRows();
