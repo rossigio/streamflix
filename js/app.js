@@ -981,7 +981,7 @@
 
   let sagasCacheAt = 0; let sagaWatchedIds=new Set(); let sagaRerendering=false; let currentDetailSaga=null; let watchedGroupMode=localStorage.getItem('sf_watched_group_mode')||'grouped';
   let sagasCacheKey = '';
-  async function renderIncompleteSagas(allList) {
+  async function renderIncompleteSagas(allList) { const tf=$('watched-filter-type')?.value||'all',sf=$('watched-filter-status')?.value||'all',q=($('watched-search')?.value||'').trim().toLowerCase(); if(tf==='tv'||sf==='favorites'||sf==='unrated'){$('watched-sagas-wrap')?.classList.add('hidden');if($('count-sagas-section'))$('count-sagas-section').textContent=0;return;}
     const token = ++sagasToken;
     const wrap = $('watched-sagas-wrap');
     const listEl = $('watched-sagas-list');
@@ -1037,7 +1037,7 @@
       return;
     }
 
-    sagaWatchedIds=new Set(sagas.flatMap(s=>s.parts.filter(p=>St.isWatched(p.id,'movie')).map(p=>Number(p.id)))); listEl.innerHTML=''; for (const s of sagas.sort((a, b) => (b.seen / b.total) - (a.seen / a.total))) {
+    sagaWatchedIds=new Set(sagas.flatMap(s=>s.parts.filter(p=>St.isWatched(p.id,'movie')).map(p=>Number(p.id)))); listEl.innerHTML=''; const visibleSagas=q?sagas.filter(s=>s.name.toLowerCase().includes(q)||s.parts.some(p=>titleOf(p).toLowerCase().includes(q))):sagas; if($('count-sagas-section'))$('count-sagas-section').textContent=visibleSagas.filter(s=>s.next).length; for (const s of visibleSagas.sort((a, b) => (b.seen / b.total) - (a.seen / a.total))) {
       const pct = Math.round((s.seen / s.total) * 100);
       const poster = s.next?.poster_path ? Api.imgUrl(s.next.poster_path, 'w185') : '';
       const card = document.createElement('details');
@@ -1071,7 +1071,7 @@
     let items=St.getContinueWatching().filter(x=>x.type==='tv');
     if(typeFilter==='movie'||statusFilter==='favorites'||statusFilter==='unrated')items=[];
     if(query)items=items.filter(x=>titleOf(x).toLowerCase().includes(query));
-    wrap.classList.toggle('hidden',!items.length);listEl.innerHTML='';
+    wrap.classList.toggle('hidden',!items.length);if($('count-progress-section'))$('count-progress-section').textContent=items.length;listEl.innerHTML='';
     for(const it of items){
       const card=document.createElement('article');card.className='progress-series-card';
       const poster=it.poster_path?Api.imgUrl(it.poster_path,'w185'):'';
@@ -1090,7 +1090,7 @@
     const sortBy = $('watched-sort').value;
     const allList = St.getWatched();
     let list = allList.slice();
-    $('watched-stats').innerHTML = `<span class="pill pill-green">${allList.length} finiti · ${St.getContinueWatching().filter(x=>x.type==='tv').length} da finire</span>`;
+    $('watched-stats').innerHTML = `<span class="pill pill-green">${allList.length} finiti · ${St.getContinueWatching().filter(x=>x.type==='tv').length} da finire</span>`;if($('count-finished-section'))$('count-finished-section').textContent=list.length;if($('count-progress-section'))$('count-progress-section').textContent=St.getContinueWatching().filter(x=>x.type==='tv').length;
 
     renderIncompleteSagas(allList);
     // Genre percentages (point 3): split each title equally among its genres.
@@ -1125,11 +1125,11 @@
     else if (sortBy === 'title') list.sort((a, b) => titleOf(a).localeCompare(titleOf(b), 'it'));
     else list.sort((a, b) => (b.watchedAt || 0) - (a.watchedAt || 0));
 
-    if(watchedGroupMode==='grouped' && !watchedQuery && statusFilter==='all') list=list.filter(x=>!(x.type==='movie'&&sagaWatchedIds.has(Number(x.id))));
-    $('watched-stats').innerHTML = `<span class="pill pill-green">${allList.length} finiti · ${St.getContinueWatching().filter(x=>x.type==='tv').length} da finire</span>`;
+    if(watchedGroupMode==='grouped' && statusFilter==='all') list=list.filter(x=>!(x.type==='movie'&&sagaWatchedIds.has(Number(x.id))));
+    $('watched-stats').innerHTML = `<span class="pill pill-green">${allList.length} finiti · ${St.getContinueWatching().filter(x=>x.type==='tv').length} da finire</span>`;if($('count-finished-section'))$('count-finished-section').textContent=list.length;if($('count-progress-section'))$('count-progress-section').textContent=St.getContinueWatching().filter(x=>x.type==='tv').length;
     const grid = $('watched-grid');
     grid.innerHTML = '';
-    if (!list.length && statusFilter!=='in-progress' && !St.getContinueWatching().some(x=>x.type==='tv')) {
+    if (!list.length) {
       grid.innerHTML = `<div class="empty"><h3>${allList.length ? 'Nessun titolo con questi filtri' : 'Ancora nessun titolo visto'}</h3><p>${allList.length ? 'Prova a cambiare ricerca o filtro.' : 'Apri un film o una serie TV e clicca Segna come visto.'}</p></div>`;
       return;
     }
@@ -1303,7 +1303,7 @@
     if (typeFilter !== 'all') list = list.filter((x) => x.type === typeFilter);
     const grid = $('watchlist-grid');
     grid.innerHTML = '';
-    if (!list.length && statusFilter!=='in-progress' && !St.getContinueWatching().some(x=>x.type==='tv')) {
+    if (!list.length) {
       grid.innerHTML = '<div class="empty"><h3>La tua lista "Da vedere" è vuota</h3><p>Salva qui i film e le serie TV che vuoi recuperare.</p></div>';
       return;
     }
@@ -1314,7 +1314,7 @@
     const list = St.getFollowed();
     const grid = $('followed-grid');
     grid.innerHTML = '';
-    if (!list.length && statusFilter!=='in-progress' && !St.getContinueWatching().some(x=>x.type==='tv')) {
+    if (!list.length) {
       grid.innerHTML = '<div class="empty"><h3>Nessuna persona seguita</h3><p>Clicca su un attore o un regista dentro la scheda di un film e premi "+ Segui".</p></div>';
       return;
     }
@@ -2272,15 +2272,12 @@
     document.querySelectorAll('.header-shortcut[data-view]').forEach((btn) => btn.addEventListener('click', () => switchView(btn.dataset.view)));
     document.querySelectorAll('#watched-type-toggle .watched-type-btn').forEach((btn) => btn.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation();
       document.querySelectorAll('#watched-type-toggle .watched-type-btn').forEach((b) => b.classList.toggle('active', b === btn));
-      $('watched-filter-type').value = btn.dataset.typeFilter;
-      renderWatched();
+      $('watched-filter-type').value = btn.dataset.typeFilter;window.__sfSyncWatchedFilters?.();renderWatched();
     }));
     document.querySelectorAll('#watched-chips .watched-chip').forEach((chip) => chip.addEventListener('click', () => {
       document.querySelectorAll('#watched-chips .watched-chip').forEach((c) => c.classList.toggle('active', c === chip));
       const v = chip.dataset.chip;
-      $('watched-filter-type').value = (v === 'movie' || v === 'tv') ? v : 'all';
-      $('watched-filter-status').value = ['in-progress','favorites','unrated'].includes(v) ? v : 'all';
-      renderWatched();
+      $('watched-filter-status').value = ['favorites','unrated'].includes(v) ? v : 'all';if(v!=='all')document.querySelector('#watched-main-tabs [data-main-filter="finished"]')?.click();window.__sfSyncWatchedFilters?.();renderWatched();
     }));
 
     // Auto-hiding compact navbar on scroll
@@ -2376,10 +2373,12 @@
       runExplore(1);
     });
 
+    window.__sfSyncWatchedFilters=()=>{const type=$('watched-filter-type').value,status=$('watched-filter-status').value;document.querySelectorAll('#watched-type-toggle [data-type-filter]').forEach(b=>b.classList.toggle('active',b.dataset.typeFilter===type));document.querySelectorAll('#watched-chips [data-chip]').forEach(b=>b.classList.toggle('active',b.dataset.chip===(status==='in-progress'?'all':status)));document.querySelectorAll('#watched-group-toggle [data-group-mode]').forEach(b=>b.classList.toggle('active',b.dataset.groupMode===watchedGroupMode));const chips=[];if(type!=='all')chips.push({label:type==='tv'?'Serie TV ×':'Film ×',clear:()=>$('watched-filter-type').value='all'});if(status==='favorites'||status==='unrated')chips.push({label:(status==='favorites'?'Preferiti ×':'Da votare ×'),clear:()=>$('watched-filter-status').value='all'});if(watchedGroupMode!=='grouped')chips.push({label:'Singoli film ×',clear:()=>watchedGroupMode='grouped'});const box=$('watched-active-filters');box.innerHTML='';box.classList.toggle('hidden',!chips.length);chips.forEach(ch=>{const b=document.createElement('button');b.textContent=ch.label;b.onclick=()=>{ch.clear();window.__sfSyncWatchedFilters();renderWatched();};box.appendChild(b);});if(chips.length){const b=document.createElement('button');b.className='reset';b.textContent='Azzera tutto';b.onclick=()=>$('watched-reset-filters').click();box.appendChild(b);}};
+    $('watched-reset-filters').onclick=()=>{$('watched-filter-type').value='all';$('watched-filter-status').value='all';$('watched-sort').value='recent';$('watched-search').value='';watchedGroupMode='grouped';document.querySelector('#watched-main-tabs [data-main-filter="all"]')?.click();window.__sfSyncWatchedFilters();renderWatched();};
     document.querySelectorAll('#watched-main-tabs [data-main-filter]').forEach(b=>b.onclick=()=>{document.querySelectorAll('#watched-main-tabs [data-main-filter]').forEach(x=>x.classList.toggle('active',x===b));const v=b.dataset.mainFilter;$('watched-filter-status').value=v==='progress'?'in-progress':'all';$('watched-progress-section').open=v!=='finished';$('watched-sagas-section').open=v!=='finished';$('watched-finished-section').open=v==='finished';renderWatched();});
     $('watched-more-filters-btn').onclick=()=>{$('watched-more-filters').open=!$('watched-more-filters').open;};
     document.querySelectorAll('.watched-dropdown').forEach(sec=>sec.addEventListener('toggle',()=>{const st=sec.querySelector('.dropdown-state');if(st)st.textContent=sec.open?'⌄ Aperto':'› Chiuso';}));
-    document.querySelectorAll('.modal-overlay > .modal-box > .modal-close').forEach(btn=>btn.closest('.modal-overlay').appendChild(btn)); document.querySelectorAll('#watched-group-toggle [data-group-mode]').forEach(b=>{b.classList.toggle('active',b.dataset.groupMode===watchedGroupMode);b.addEventListener('click',()=>{watchedGroupMode=b.dataset.groupMode;localStorage.setItem('sf_watched_group_mode',watchedGroupMode);document.querySelectorAll('.modal-overlay > .modal-box > .modal-close').forEach(btn=>btn.closest('.modal-overlay').appendChild(btn)); document.querySelectorAll('#watched-group-toggle [data-group-mode]').forEach(x=>x.classList.toggle('active',x===b));$('watched-sagas-wrap')?.classList.toggle('hidden',watchedGroupMode!=='grouped');renderWatched();});}); $('watched-filter-type').addEventListener('change', renderWatched);
+    document.querySelectorAll('.modal-overlay > .modal-box > .modal-close').forEach(btn=>btn.closest('.modal-overlay').appendChild(btn)); document.querySelectorAll('#watched-group-toggle [data-group-mode]').forEach(b=>{b.classList.toggle('active',b.dataset.groupMode===watchedGroupMode);b.addEventListener('click',()=>{watchedGroupMode=b.dataset.groupMode;localStorage.setItem('sf_watched_group_mode',watchedGroupMode);document.querySelectorAll('.modal-overlay > .modal-box > .modal-close').forEach(btn=>btn.closest('.modal-overlay').appendChild(btn)); document.querySelectorAll('#watched-group-toggle [data-group-mode]').forEach(x=>x.classList.toggle('active',x===b));$('watched-sagas-wrap')?.classList.toggle('hidden',watchedGroupMode!=='grouped');window.__sfSyncWatchedFilters?.();renderWatched();});}); $('watched-filter-type').addEventListener('change', renderWatched);
     $('watched-search')?.addEventListener('input', renderWatched);
     $('watched-filter-status')?.addEventListener('change', renderWatched);
     $('watched-sort').addEventListener('change', renderWatched);
