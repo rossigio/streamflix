@@ -100,7 +100,7 @@
       `</div>` +
       `<div class="card-info">` +
         `<div class="card-title">${esc(title)}</div>` +
-        `<div class="card-sub">${esc([year, opts.sub || ''].filter(Boolean).join(' · ') || '—')}</div>` +
+        `<div class="card-sub">${esc([year, St.getRating(item.id, type) ? `Mio voto ${St.getRating(item.id, type)}/10` : '', opts.sub || ''].filter(Boolean).join(' · ') || '—')}</div>` +
       `</div>`;
 
     const img = card.querySelector('img');
@@ -1073,8 +1073,18 @@
       : '<p class="muted small">Segna alcuni titoli come visti per vedere le percentuali per genere.</p>';
 
     if (typeFilter !== 'all') list = list.filter((x) => x.type === typeFilter);
+    const watchedQuery = ($('watched-search')?.value || '').trim().toLowerCase();
+    if (watchedQuery) list = list.filter((x) => titleOf(x).toLowerCase().includes(watchedQuery) || String(yearOf(x)).includes(watchedQuery));
+    const statusFilter = $('watched-filter-status')?.value || 'all';
+    if (statusFilter === 'in-progress') {
+      const progressIds = new Set(St.getContinueWatching().filter((x) => x.type === 'tv').map((x) => Number(x.id)));
+      list = list.filter((x) => x.type === 'tv' && progressIds.has(Number(x.id)));
+    } else if (statusFilter === 'favorites') list = list.filter((x) => (St.getRating(x.id, x.type) || 0) >= 8);
+    else if (statusFilter === 'unrated') list = list.filter((x) => !St.getRating(x.id, x.type));
     if (sortBy === 'tmdb') list.sort((a, b) => (Number(b.vote_average) || 0) - (Number(a.vote_average) || 0));
     else if (sortBy === 'year') list.sort((a, b) => String(b.release_date || '').localeCompare(String(a.release_date || '')));
+    else if (sortBy === 'myrating') list.sort((a, b) => (St.getRating(b.id, b.type) || 0) - (St.getRating(a.id, a.type) || 0));
+    else if (sortBy === 'title') list.sort((a, b) => titleOf(a).localeCompare(titleOf(b), 'it'));
     else list.sort((a, b) => (b.watchedAt || 0) - (a.watchedAt || 0));
 
     const grid = $('watched-grid');
@@ -2303,6 +2313,8 @@
     });
 
     $('watched-filter-type').addEventListener('change', renderWatched);
+    $('watched-search')?.addEventListener('input', renderWatched);
+    $('watched-filter-status')?.addEventListener('change', renderWatched);
     $('watched-sort').addEventListener('change', renderWatched);
     $('watchlist-filter-type').addEventListener('change', renderWatchlist);
     $('calendar-filter-type')?.addEventListener('change', () => renderCalendar(false));
