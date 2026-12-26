@@ -1,4 +1,4 @@
-const CACHE_NAME = 'streamflix-tracker-v31';
+const CACHE_NAME = 'streamflix-tracker-v32';
 const SHELL = [
   './',
   './index.html',
