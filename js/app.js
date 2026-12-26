@@ -123,7 +123,7 @@
     const listBtn = card.querySelector('[data-qa="list"]');
     listBtn?.addEventListener('click', (e) => {
       e.stopPropagation();
-      const added = St.toggleWatchlist(item, type);
+      if(!St.isInWatchlist(item.id,type)&&(St.isWatched(item.id,type)||St.getContinueWatching().some(x=>Number(x.id)===Number(item.id)&&x.type===type))){toast(St.isWatched(item.id,type)?'Già in Già visti: rimuovilo prima per metterlo in Da vedere':'È in Continua: finiscilo o rimuovilo prima');return;} const added = St.toggleWatchlist(item, type);
       listBtn.classList.toggle('is-active', added);
       listBtn.textContent = added ? '✓' : '+';
       listBtn.title = added ? 'Rimuovi da Da vedere' : 'Aggiungi a Da vedere';
@@ -1368,8 +1368,8 @@
         if (activeView === 'watchlist') renderWatchlist();
       }));
 
-      actions.appendChild(mkBtn(inList ? '✓ In Da vedere' : '+ Da vedere', inList ? 'btn-active' : 'btn-ghost', () => {
-        const now = St.toggleWatchlist(itemData, type);
+      actions.appendChild(mkBtn(inList ? '✓ In Da vedere' : watched ? '✓ Già visto' : savedCw ? '▶ In corso' : '+ Da vedere', inList ? 'btn-active' : 'btn-ghost', () => {
+        if(!St.isInWatchlist(id,type)&&(watched||savedCw)){toast(watched?'Già in Già visti: rimuovilo prima per metterlo in Da vedere':'È in Continua: finiscilo o rimuovilo prima');return;} const now = St.toggleWatchlist(itemData, type);
         updateNavCounts();
         toast(now ? 'Aggiunto a Da vedere' : 'Rimosso da Da vedere');
         renderActionsAndRating(itemData);
