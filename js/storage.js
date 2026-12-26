@@ -112,6 +112,7 @@
     state.watched[k] = Object.assign(c, { watchedAt: Date.now() });
     // Automatically remove from "Da vedere" when marked as watched
     if (state.watchlist[k]) { delete state.watchlist[k]; tombstone('watchlist', k); }
+    if (state.continueWatching[k]) { delete state.continueWatching[k]; tombstone('continueWatching', k); }
     save();
     return true;
   }
@@ -142,6 +143,7 @@
       updatedAt: Number(entry.updatedAt) || Date.now()
     });
     if (state.watchlist[k]) { delete state.watchlist[k]; tombstone('watchlist', k); }
+    if (state.watched[k]) { delete state.watched[k]; tombstone('watched', k); }
     save();
   }
 
@@ -169,6 +171,7 @@
       save();
       return false;
     }
+    if (state.watched[k] || state.continueWatching[k]) return false;
     clearTombstone('watchlist', k);
     state.watchlist[k] = Object.assign(c, { addedAt: Date.now() });
     save();
@@ -402,7 +405,8 @@
 
     // 1. Merge Tracker native state (if present)
     const tr = parsed.trackerState && typeof parsed.trackerState === 'object' ? parsed.trackerState : null;
-    if (tr) {
+    if (tr && threeWayMerge(tr)) { /* three-way merge applied */ }
+    else if (tr) {
       state.watched = mergeTimestampedMap(state.watched, tr.watched, 'watchedAt');
       state.watchlist = mergeTimestampedMap(state.watchlist, tr.watchlist, 'addedAt');
       state.continueWatching = mergeTimestampedMap(state.continueWatching, tr.continueWatching, 'updatedAt');
@@ -546,7 +550,7 @@
           getWatched().map((w) => Object.assign({}, w, { finishedAt: w.watchedAt || Date.now() })),
           (x) => `${x.type || 'movie'}_${x.id}`,
           (x) => x.finishedAt || 0
-        ).slice(0, 300);
+        );
         prof.myList = listMerge(
           prof.myList,
           getWatchlist().map((w) => Object.assign({}, w, { addedAt: w.addedAt || Date.now() })),
@@ -575,13 +579,13 @@
           })),
           (x) => `${x.type || 'movie'}_${x.tmdbId || x.id}`,
           (x) => x.updatedAt || 0
-        ).slice(0, 60);
+        );
         prof.followedPeople = listMerge(
           prof.followedPeople,
           getFollowed(),
           (x) => String(x.id),
           (x) => x.followedAt || 0
-        ).slice(0, 200);
+        );
       }
     }
     return base;
@@ -638,7 +642,7 @@
         const content = dData?.files?.['streamflix-sync.json']?.content;
         if (!content) continue;
         const obj = JSON.parse(content);
-        const score = countPayloadItems(obj);
+        const score = Date.parse(c.updated_at || '') || countPayloadItems(obj);
         if (score > bestScore) {
           bestScore = score;
           bestId = c.id;
@@ -676,7 +680,7 @@
   async function cloudSyncPull() {
     const remote = await fetchRemoteGist();
     mergeFromRemotePayload(remote);
-    saveSyncBase();
+    saveSyncBase(remote.trackerState || trackerSnapshot());
     setSyncConfig({ lastAt: Date.now() });
     return { gistId: getSyncConfig().gistId, lastAt: state.sync.lastAt };
   }
@@ -693,9 +697,7 @@
           remoteObj = found.payload;
         }
       } catch {}
-    } else if (!remoteObj && gistId) {
-      try { remoteObj = await fetchRemoteGist(); } catch {}
-    }
+    } else if (!remoteObj && gistId) { remoteObj = await fetchRemoteGist(); mergeFromRemotePayload(remoteObj); }
     const payload = buildUpdatedPayload(remoteObj);
     const stable = (v) => Array.isArray(v) ? `[${v.map(stable).join(',')}]`
       : v && typeof v === 'object'
@@ -757,56 +759,28 @@
     if (item.id) matchCache.set(cacheKey, result);
     return result;
   }
-  function computeMatchUncached(item) {
-    const genreScores = new Map();
-    const maxWeight = () => Math.max(1, ...Array.from(genreScores.values()).map((v) => Math.abs(v)));
-
-    const apply = (entry, w) => {
-      for (const g of entry.genre_ids || []) {
-        genreScores.set(g, (genreScores.get(g) || 0) + w);
-      }
-    };
-
-    for (const w of getWatched()) {
-      const k = itemKey(w.id, w.type);
-      const r = Number(state.ratings[k]) || 0;
-      const fb = state.feedback[k];
-      let weight = 1.5;
-      if (r >= 8) weight = 3.5;
-      else if (r >= 6) weight = 1.8;
-      else if (r > 0 && r <= 4) weight = -2.5;
-      if (fb === 'like') weight += 2;
-      if (fb === 'dislike') weight = -3;
-      apply(w, weight);
-    }
-    for (const wl of getWatchlist()) apply(wl, 1.2);
-
-    const vote = Number(item.vote_average) || 6.5;
-    const voteNorm = Math.max(0, Math.min(1, (vote - 4.5) / 4.5));
-
-    if (!genreScores.size) {
-      return Math.max(58, Math.min(98, Math.round(58 + voteNorm * 38)));
-    }
-
-    const gids = Array.isArray(item.genre_ids)
-      ? item.genre_ids.map(Number)
-      : Array.isArray(item.genres)
-        ? item.genres.map((g) => Number(g.id))
-        : [];
-
-    const maxW = maxWeight();
-    let aff = 0;
-    let neg = 0;
-    for (const g of gids) {
-      const v = (genreScores.get(g) || 0) / maxW;
-      if (v > 0) aff += v;
-      else neg += -v;
-    }
-    const gPos = gids.length ? Math.min(1, aff / Math.min(gids.length, 2)) : 0.4;
-    const gNeg = gids.length ? Math.min(1, neg / gids.length) : 0;
-    const raw = Math.max(0, Math.min(1, 0.58 * gPos + 0.34 * voteNorm + 0.08 - 0.45 * gNeg));
-    return Math.max(48, Math.min(99, Math.round(48 + raw * 51)));
+  const GENRE_UNIFY={10759:28,10765:878,10762:10751,10763:99,10764:99,10766:18,10767:99,10768:10752};
+  const unifyGenre=g=>GENRE_UNIFY[Number(g)]||Number(g);
+  function matchInfo(item){
+    const ratings=Object.values(state.ratings||{}).map(Number).filter(Boolean);
+    const mean=ratings.length?ratings.reduce((a,b)=>a+b,0)/ratings.length:6.5;
+    const scores=new Map(); let evidence=0;
+    const apply=(entry,w)=>{const gs=[...new Set((entry.genre_ids||[]).map(unifyGenre))]; if(!gs.length)return; const each=w/Math.sqrt(gs.length); gs.forEach(g=>scores.set(g,(scores.get(g)||0)+each));};
+    for(const w of getWatched()){const k=itemKey(w.id,w.type);const r=Number(state.ratings[k])||0;const fb=state.feedback[k];let weight=r?(r-mean)*0.55:0.2;if(fb==='like')weight+=1.2;if(fb==='dislike')weight=-2.4;const ageDays=Math.max(0,(Date.now()-(Number(w.watchedAt)||Date.now()))/86400000);weight*=Math.pow(0.5,ageDays/720);apply(w,weight);if(r||fb)evidence++;}
+    for(const wl of getWatchlist())apply(wl,0.3);
+    const vote=Number(item.vote_average)||6.5; const vc=Number(item.vote_count)||0;
+    const quality=Math.max(0,Math.min(1,((vote-4.5)/4.5)*(0.55+0.45*Math.min(1,Math.log10(vc+1)/4))));
+    const gids=[...new Set((Array.isArray(item.genre_ids)?item.genre_ids:Array.isArray(item.genres)?item.genres.map(g=>g.id):[]).map(unifyGenre))];
+    const maxW=Math.max(1,...[...scores.values()].map(Math.abs));
+    let aff=0,neg=0; for(const g of gids){const v=(scores.get(g)||0)/maxW; if(v>0)aff+=v;else neg+=-v;}
+    const gPos=gids.length?Math.min(1,aff/Math.sqrt(gids.length)):0.25;
+    const gNeg=gids.length?Math.min(1,neg/gids.length):0;
+    const personal=evidence>=3;
+    const raw=personal?Math.max(0,Math.min(1,0.62*gPos+0.30*quality+0.08-0.5*gNeg)):quality;
+    const score=Math.round((personal?42:50)+raw*(personal?57:48));
+    return {score:Math.max(personal?42:50,Math.min(99,score)),personal,confidence:evidence>=15?'alta':evidence>=5?'media':'bassa',evidence,quality:Math.round(quality*100)};
   }
+  function computeMatchUncached(item){return matchInfo(item).score;}
 
   global.SFStorage = {
     itemKey,
@@ -839,6 +813,8 @@
     cloudSyncPull,
     cloudSyncPush,
     cloudSyncNow,
-    computeMatch
+    computeMatch,
+    matchInfo,
+    getTitleState:(id,type)=>{const k=itemKey(id,type);return state.continueWatching[k]?"Sto guardando":state.watched[k]?"Finito":state.watchlist[k]?"Da vedere":"Non salvato";}
   };
 })(window);

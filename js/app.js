@@ -2572,5 +2572,17 @@
     });
   }
 
+
+  // v33 onboarding, hash routing, focus trap
+  document.addEventListener('DOMContentLoaded',()=>{try{
+    if(!localStorage.getItem('sf_onboarding_done') && Object.keys(JSON.parse(localStorage.getItem('sf_tracker_v1')||'{}').ratings||{}).length<5){
+      const b=document.createElement('div');b.className='onboarding-banner';b.innerHTML='<strong>Benvenuto in StreamFlix</strong><span>Segna 5 titoli che ami: i consigli diventeranno davvero per te.</span><button type="button">Ho capito</button>';
+      b.querySelector('button').onclick=()=>{localStorage.setItem('sf_onboarding_done','1');b.remove();};document.body.appendChild(b);
+    }
+    document.addEventListener('keydown',e=>{
+      if(e.key==='Tab'){const m=document.querySelector('.modal-overlay:not(.hidden)');if(!m)return;const f=[...m.querySelectorAll('button,a,input,select,textarea,[tabindex]')].filter(x=>!x.disabled&&x.offsetParent);if(!f.length)return;const first=f[0],last=f[f.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}
+    });
+    window.addEventListener('hashchange',()=>{const s=location.hash.replace('#','');const btn=document.querySelector(`[data-section="${s}"]`);if(btn)btn.click();});
+  }catch{}});
   document.addEventListener('DOMContentLoaded', init);
 })(window);
