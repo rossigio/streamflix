@@ -2237,6 +2237,11 @@
     });
     $('btn-mqs-recommend')?.addEventListener('click', openRecommend);
     document.querySelectorAll('.header-shortcut[data-view]').forEach((btn) => btn.addEventListener('click', () => switchView(btn.dataset.view)));
+    document.querySelectorAll('#watched-type-toggle .watched-type-btn').forEach((btn) => btn.addEventListener('click', () => {
+      document.querySelectorAll('#watched-type-toggle .watched-type-btn').forEach((b) => b.classList.toggle('active', b === btn));
+      $('watched-filter-type').value = btn.dataset.typeFilter;
+      renderWatched();
+    }));
     document.querySelectorAll('#watched-chips .watched-chip').forEach((chip) => chip.addEventListener('click', () => {
       document.querySelectorAll('#watched-chips .watched-chip').forEach((c) => c.classList.toggle('active', c === chip));
       const v = chip.dataset.chip;
