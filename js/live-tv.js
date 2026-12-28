@@ -43,7 +43,7 @@
     { id:'plutotv', number:'—', name:'Pluto TV', category:'Pluto TV', platform:'Pluto TV', url:PLUTO, color:'#5a2d91', mark:'Pluto' }
   ];
 
-  const state = { query:'', category:'Tutte', quick:'all', initialized:false };
+  const state = { query:'', category:'Tutte', quick:'all', initialized:false, playerChannelId:'', returnFocusId:'', previousBodyOverflow:'' };
   const $ = (id) => document.getElementById(id);
   const esc = (v) => String(v ?? '').replace(/[&<>\"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const normalize = (v) => String(v || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
@@ -122,22 +122,82 @@
           <div class="live-channel-cell">
             <span class="live-channel-number">${esc(ch.number)}</span>
             <span class="live-channel-mark" style="background:${esc(ch.color)}">${esc(ch.mark)}</span>
-            <a class="live-channel-link" href="${esc(ch.url)}" target="_blank" rel="noopener noreferrer" data-live-open="${esc(ch.id)}">
+            <button type="button" class="live-channel-link" data-live-open="${esc(ch.id)}" aria-haspopup="dialog" aria-label="Guarda ${esc(ch.name)} dentro StreamFlix">
               <strong>${esc(ch.name)}</strong><small>${esc(ch.category)} · ${esc(ch.platform)}${last === ch.id ? ' · Ultimo aperto' : ''}</small>
-            </a>
+            </button>
             <button type="button" class="live-fav${fav ? ' active' : ''}" data-live-fav="${esc(ch.id)}" aria-pressed="${fav}" title="${fav ? 'Rimuovi dai preferiti' : 'Aggiungi ai preferiti'}" aria-label="${fav ? 'Rimuovi' : 'Aggiungi'} ${esc(ch.name)} ${fav ? 'dai' : 'ai'} preferiti">${fav ? '★' : '☆'}</button>
           </div>
           <div class="live-track">
-            <a class="live-program on-air" href="${esc(ch.url)}" target="_blank" rel="noopener noreferrer" data-live-open="${esc(ch.id)}" title="Apri ${esc(ch.name)} su ${esc(ch.platform)}">
-              <strong>Diretta ufficiale · Apri guida</strong>
-              <small>${esc(ch.platform)} · programma nella guida ufficiale</small>
-            </a>
+            <button type="button" class="live-program on-air" data-live-open="${esc(ch.id)}" aria-haspopup="dialog" aria-label="Guarda ${esc(ch.name)} dentro StreamFlix" title="Guarda ${esc(ch.name)} qui su ${esc(ch.platform)}">
+              <strong>▶ Guarda qui · Diretta ufficiale</strong>
+              <small>${esc(ch.platform)} · senza uscire da StreamFlix</small>
+            </button>
             <span class="live-now-line" style="left:${nowPct}%" aria-hidden="true"></span>
           </div>
         </div>`;
       }).join('');
     }
     grid.innerHTML = html;
+  }
+
+
+  function openPlayer(channelId, trigger) {
+    const ch = CHANNELS.find((item) => item.id === channelId);
+    const modal = $('live-player-modal');
+    const frame = $('live-player-frame');
+    if (!ch || !modal || !frame) return false;
+
+    state.playerChannelId = ch.id;
+    state.returnFocusId = ch.id;
+    try { localStorage.setItem(LAST_CHANNEL_KEY, ch.id); } catch {}
+
+    const title = $('live-player-title');
+    const platform = $('live-player-platform');
+    const mark = $('live-player-mark');
+    const external = $('live-player-external');
+    const loading = $('live-player-loading');
+    if (title) title.textContent = ch.name;
+    if (platform) platform.textContent = `${ch.category} · ${ch.platform} · Diretta ufficiale`;
+    if (mark) { mark.textContent = ch.mark; mark.style.background = ch.color; }
+    if (external) {
+      external.href = ch.url;
+      external.setAttribute('aria-label', `Apri ${ch.name} fuori da StreamFlix su ${ch.platform}`);
+    }
+    if (loading) loading.hidden = false;
+
+    frame.title = `Diretta ufficiale ${ch.name} su ${ch.platform}`;
+    frame.src = ch.url;
+
+    if (modal.hidden) {
+      state.previousBodyOverflow = document.body.style.overflow || '';
+      document.body.style.overflow = 'hidden';
+      document.body.classList.add('live-player-open');
+    }
+    modal.hidden = false;
+    render();
+    $('live-player-close')?.focus({ preventScroll:true });
+    return true;
+  }
+
+  function closePlayer() {
+    const modal = $('live-player-modal');
+    const frame = $('live-player-frame');
+    if (!modal || modal.hidden) return false;
+
+    // Rimuovere src ferma audio/video e scarica la pagina ufficiale.
+    if (frame) frame.removeAttribute('src');
+    modal.hidden = true;
+    document.body.classList.remove('live-player-open');
+    document.body.style.overflow = state.previousBodyOverflow || '';
+    state.previousBodyOverflow = '';
+
+    const returnId = state.returnFocusId;
+    state.playerChannelId = '';
+    state.returnFocusId = '';
+    if (returnId) {
+      document.querySelector(`[data-live-open="${CSS.escape(returnId)}"]`)?.focus({ preventScroll:true });
+    }
+    return true;
   }
 
   function init() {
@@ -164,14 +224,24 @@
         saveFavorites(favs); render(); return;
       }
       const open = e.target.closest('[data-live-open]');
-      if (open) {
-        try { localStorage.setItem(LAST_CHANNEL_KEY, open.dataset.liveOpen); } catch {}
-        // Aggiorna il badge senza interferire con l'apertura della nuova scheda.
-        setTimeout(render, 0);
+      if (open) openPlayer(open.dataset.liveOpen, open);
+    });
+    $('live-player-close')?.addEventListener('click', closePlayer);
+    $('live-player-modal')?.addEventListener('click', (e) => {
+      if (e.target === e.currentTarget || e.target.closest('[data-live-player-close]')) closePlayer();
+    });
+    $('live-player-frame')?.addEventListener('load', () => {
+      const loading = $('live-player-loading');
+      if (loading && !$('live-player-modal')?.hidden) loading.hidden = true;
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !$('live-player-modal')?.hidden) {
+        e.preventDefault();
+        closePlayer();
       }
     });
     setInterval(() => { if ($('view-livetv')?.classList.contains('active')) render(); }, 60 * 1000);
   }
 
-  global.SFLiveTv = { channels: CHANNELS, init, render, _state: state, _filtered: filtered };
+  global.SFLiveTv = { channels: CHANNELS, init, render, openPlayer, closePlayer, _state: state, _filtered: filtered };
 })(window);
