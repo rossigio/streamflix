@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://api.themoviedb.org" crossorigin />
   <link rel="preconnect" href="https://image.tmdb.org" crossorigin />
   <link rel="manifest" href="manifest.json" />
-  <link rel="stylesheet" href="styles.css?v=66" />
+  <link rel="stylesheet" href="styles.css?v=63" />
 </head>
 <body>
   <header class="navbar" id="navbar">
@@ -21,7 +21,6 @@
       <nav class="nav-links" aria-label="Navigazione principale">
         <button type="button" class="nav-link active" data-view="home">Home</button>
         <button type="button" class="nav-link" data-view="explore">Esplora</button>
-        <button type="button" class="nav-link" data-view="livetv">Live TV</button>
         <button type="button" class="nav-link" data-view="calendar">Calendario</button>
         <button type="button" class="nav-link" data-view="watched">Visti <span class="nav-count" id="count-watched">0</span></button>
         <button type="button" class="nav-link" data-view="watchlist">Da vedere <span class="nav-count" id="count-watchlist">0</span></button>
@@ -55,7 +54,6 @@
   <!-- MOBILE QUICK STRIP (Calendario + Persone con contatore) -->
   <div class="mobile-quick-strip" id="mobile-quick-strip" aria-label="Altre sezioni">
     <button type="button" class="mqs-pill" data-view="calendar">📅 Calendario</button>
-    <button type="button" class="mqs-pill" data-view="livetv">📺 Live TV</button>
     <button type="button" class="mqs-pill" data-view="followed">👥 Persone <span class="mqs-count" id="mcount-followed">0</span></button>
     <button type="button" class="mqs-pill mqs-pill-accent" id="btn-mqs-recommend">🎲 Consiglia per stasera</button>
   </div>
@@ -125,57 +123,6 @@
         <button type="button" id="exp-load-more" class="btn btn-ghost hidden">Carica altri risultati</button>
       </div>
     </section>
-
-    <!-- LIVE TV / EPG UFFICIALE -->
-    <section id="view-livetv" class="view">
-      <div class="section-head live-head">
-        <div><h1>Live TV</h1><p class="muted">Canali ufficiali RaiPlay, Mediaset Infinity, La7Play e Pluto TV. Tocca un canale per guardarlo qui, senza uscire da StreamFlix.</p></div>
-      </div>
-      <div class="live-toolbar">
-        <label class="live-search"><span aria-hidden="true">⌕</span><input id="live-search-input" type="search" placeholder="Cerca canale o numero..." autocomplete="off" aria-label="Cerca canale o numero" /></label>
-        <label class="live-category-label">CATEGORIA
-          <select id="live-category-select" class="select" aria-label="Categoria Live TV"></select>
-        </label>
-        <div class="live-quick-filters" id="live-quick-filters" aria-label="Filtri Live TV">
-          <button type="button" class="live-quick active" data-live-quick="all">Tutti</button>
-          <button type="button" class="live-quick" data-live-quick="onair">In onda ora</button>
-          <button type="button" class="live-quick" data-live-quick="favorites">Preferiti ★</button>
-        </div>
-        <span class="live-count" id="live-channel-count">32 canali</span>
-      </div>
-      <div class="live-cats-wrap">
-        <button type="button" class="live-cats-arrow" id="live-cats-prev" aria-label="Categorie precedenti">‹</button>
-        <div class="live-categories" id="live-categories" aria-label="Categorie canali"></div>
-        <button type="button" class="live-cats-arrow" id="live-cats-next" aria-label="Categorie successive">›</button>
-      </div>
-      <p class="live-guide-note">Guida programmi incorporata non disponibile da endpoint ufficiali affidabili: tocca “Guarda qui” per aprire la diretta ufficiale dentro StreamFlix. Se una piattaforma blocca la visione incorporata, usa “Apri fuori” nel player.</p>
-      <div class="live-epg-scroll" id="live-epg-scroll">
-        <div class="live-epg" id="live-epg-grid" aria-label="Guida canali Live TV"></div>
-      </div>
-    </section>
-
-
-    <!-- LIVE TV PLAYER INTERNO v66 -->
-    <div id="live-player-modal" class="live-player-modal" hidden role="dialog" aria-modal="true" aria-labelledby="live-player-title" aria-describedby="live-player-note">
-      <div class="live-player-backdrop" data-live-player-close aria-hidden="true"></div>
-      <div class="live-player-panel">
-        <header class="live-player-header">
-          <div class="live-player-heading">
-            <span id="live-player-mark" class="live-player-mark" aria-hidden="true">TV</span>
-            <div><h2 id="live-player-title">Live TV</h2><p id="live-player-platform">Diretta ufficiale</p></div>
-          </div>
-          <div class="live-player-actions">
-            <a id="live-player-external" class="live-player-external" href="#" target="_blank" rel="noopener noreferrer">Apri fuori ↗</a>
-            <button type="button" id="live-player-close" class="live-player-close" aria-label="Chiudi player Live TV"><span aria-hidden="true">×</span> Chiudi</button>
-          </div>
-        </header>
-        <div class="live-player-frame-wrap">
-          <p id="live-player-loading" class="live-player-loading" role="status">Caricamento diretta ufficiale…</p>
-          <iframe id="live-player-frame" title="Player Live TV ufficiale" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
-        </div>
-        <p id="live-player-note" class="live-player-note">Se vedi una schermata vuota o la piattaforma chiede un accesso non completabile qui, premi “Apri fuori”.</p>
-      </div>
-    </div>
 
     <!-- WATCHED -->
     <section id="view-watched" class="view">
@@ -455,7 +402,7 @@
     <div class="modal-box modal-settings-box">
       <button type="button" class="modal-close" id="btn-close-settings" aria-label="Chiudi">&times;</button>
       <div class="settings-inner">
-        <h2>Backup e impostazioni</h2><p class="muted small">Versione app v66</p><h3>Titoli non interessati</h3><div id="not-interested-list"></div>
+        <h2>Backup e impostazioni</h2><p class="muted small">Versione app v63</p><h3>Titoli non interessati</h3><div id="not-interested-list"></div>
         <p class="muted">Tutti i tuoi film visti, voti e persone seguite sono salvati nel browser (<code>localStorage</code>).</p>
 
         <div class="settings-group">
@@ -644,11 +591,10 @@
     </button>
   </nav>
 
-  <script src="js/storage.js?v=66" defer></script>
-  <script src="js/tmdb.js?v=66" defer></script>
-  <script src="js/player.js?v=66" defer></script>
-  <script src="js/live-tv.js?v=66" defer></script>
-  <script src="js/app.js?v=66" defer></script>
+  <script src="js/storage.js?v=63" defer></script>
+  <script src="js/tmdb.js?v=63" defer></script>
+  <script src="js/player.js?v=63" defer></script>
+  <script src="js/app.js?v=63" defer></script>
   <script>
     if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) {
       window.addEventListener('load', () => {
