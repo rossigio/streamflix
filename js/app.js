@@ -63,6 +63,7 @@
     document.querySelectorAll('.mqs-pill[data-view]').forEach((b) => b.classList.toggle('active', b.dataset.view === view));
     window.scrollTo({ top: 0, behavior: 'smooth' });
     if (view === 'home') loadHome();
+    if (view === 'livetv') { window.SFLiveTv?.init(); window.SFLiveTv?.render(); }
     if (view === 'calendar') renderCalendar();
     if (view === 'watched') renderWatched();
     if (view === 'watchlist') renderWatchlist();
